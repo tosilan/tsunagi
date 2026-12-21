@@ -49,7 +49,9 @@ jobs:
         if: startsWith(matrix.os, 'macos')
       - run: node build.mjs desktop
       # 下書きに入れておき、両方そろってから公開する（途中の版をアプリが拾わないように）
-      - run: npx electron-builder ${{ matrix.args }} --publish always
+      - run: |
+          if [ -z "$CSC_LINK" ]; then unset CSC_LINK CSC_KEY_PASSWORD; export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
+          npx electron-builder ${{ matrix.args }} --publish always
         shell: bash
         env:
           EP_DRAFT: 'true'
