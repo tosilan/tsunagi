@@ -1,3 +1,4 @@
+import './polyfill.js';
 import { h, fmt, clamp, fmtSize } from './core/util.js';
 import { S, bus, cur, find, select, projDur, saveNow, canUndo, canRedo, doUndo, doRedo, commit, setAutosave, removeClips, duplicate, clearSel, migrate } from './core/store.js';
 import { TS } from './core/media.js';
@@ -58,7 +59,7 @@ async function afterUpdate() {
 }
 addEventListener('visibilitychange', () => { if (document.hidden && S.proj) saveNow(); }); addEventListener('pagehide', () => S.proj && saveNow());
 
-build(); applyCfg(); setAutosave(cfg.autosave * 1000); setOnFont(() => { bus.emit('frame'); }); try { initPreview($('stage')); initTimeline($('tl')); } catch (e) { document.body.append(h('p.fatal', e.message)); throw e; } initKeys(); initDownloads(); loadFonts(); home().then(afterUpdate);
+build(); applyCfg(); setAutosave(cfg.autosave * 1000); setOnFont(() => { bus.emit('frame'); }); try { initPreview($('stage')); initTimeline($('tl')); } catch (e) { window.__bootErr?.(e); throw e; } initKeys(); initDownloads(); loadFonts(); home().then(() => { window.__booted = true; return afterUpdate(); }, (e) => window.__bootErr?.(e));
 TS?.onFlush?.(() => (S.proj && document.body.dataset.view === 'edit' ? saveNow() : null));
 if (TS) { TS.autoUpdate?.(cfg.updates !== false); bus.on('cfg', () => TS.autoUpdate?.(cfg.updates !== false)); TS.onUpdate?.((m) => { if (m.ready) toast(`新しいバージョン ${m.version} の準備ができました`, ['再起動して更新', async () => { await saveNow(); TS.installUpdate(); }]); else if (m.msg) toast(m.msg); }); TS.onOpenFile?.(async (p) => { const r = await fetch(TS.mediaUrl(p)); importProject(await r.blob()); }); TS.autoUpdate?.(cfg.updates); bus.on('cfg', () => TS.autoUpdate?.(cfg.updates)); }
 import * as THUMB from './ui/thumbs.js'; import * as LIB from './core/library.js'; import { drawText } from './render/text.js'; import { FX, TR, FXM, TRM } from './render/fxdefs.js'; import { LOOKS, ANIM_IN, ANIM_LOOP } from './render/looks.js'; import { TEMPLATES, T_IN, T_LOOP, mkText } from './render/text.js'; import * as STORE from './core/store.js'; import * as TIME from './core/time.js'; import * as MEDIA from './core/media.js'; import * as SHARE from './core/share.js'; import * as EXP from './core/exporter.js'; import * as CAP from './ai/captions.js'; import { db } from './core/db.js';

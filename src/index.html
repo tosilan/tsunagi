@@ -20,6 +20,15 @@
   <section id="sheet" hidden></section>
 </div>
 <div id="layer"></div><div id="toasts"></div><div id="tip" hidden></div><div id="dropmsg">ここで離すと追加します</div>
+<script>
+/* 起動に失敗した時は真っ白のままにせず、理由を表示する */
+(function () { var shown = 0; function show(m) { if (shown || window.__booted) return; shown = 1; var d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#1c1d1f;color:#eee;font:15px/1.7 system-ui,sans-serif;padding:28px;overflow:auto'; d.innerHTML = '<h2 style="margin:0 0 10px;font-size:19px">つなぎを起動できませんでした</h2><p>ブラウザを最新にしてから、もう一度開いてください。iPhone・iPad は iOS 16.4 以降、パソコンは最新の Chrome・Edge・Safari で動きます。</p><p><button type="button" style="font:inherit;padding:8px 18px;border-radius:8px;border:0;background:#8fb6ff;color:#111">再読み込み</button></p><details open><summary>くわしい内容（問い合わせの時にお伝えください）</summary><pre style="white-space:pre-wrap;font-size:12px;color:#aaa"></pre></details>'; d.querySelector('button').onclick = function () { location.reload(); }; d.querySelector('pre').textContent = m + '\n' + location.href + '\n' + navigator.userAgent; document.body.appendChild(d); }
+  var last = ''; function fail(m) { last = m; setTimeout(function () { show(m); }, 4000); }
+  window.__bootErr = function (e) { fail(String((e && (e.stack || e.message)) || e)); };
+  window.addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'SCRIPT') fail('読み込めないファイルがあります: ' + t.src); else if (e.message) fail(e.message + ' @ ' + (e.filename || '') + ':' + (e.lineno || '')); }, true);
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; last = 'Promise: ' + String((r && (r.stack || r.message)) || r); });
+  setTimeout(function () { show('20秒たっても起動が終わりませんでした\n' + last); }, 20000); })();
+</script>
 <!--SCRIPT-->
 </body>
 </html>
