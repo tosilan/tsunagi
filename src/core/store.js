@@ -33,10 +33,10 @@ export const newClip = (type, o = {}) => ({
 });
 
 // ---- 参照
-export const allClips = (p = S.proj) => p.tracks.flatMap((t) => t.clips);
-export const find = (id, p = S.proj) => { for (const t of p.tracks) { const c = t.clips.find((c) => c.id === id); if (c) return { clip: c, track: t }; } return null; };
+export const allClips = (p = S.proj) => (p ? p.tracks.flatMap((t) => t.clips) : []);
+export const find = (id, p = S.proj) => { if (!p) return null; for (const t of p.tracks) { const c = t.clips.find((c) => c.id === id); if (c) return { clip: c, track: t }; } return null; };
 export const media = (id) => S.proj?.media.find((m) => m.id === id);
-export const projDur = (p = S.proj) => { let d = 0; for (const t of p.tracks) for (const c of t.clips) d = Math.max(d, c.start + c.dur); return d; };
+export const projDur = (p = S.proj) => { let d = 0; if (!p) return 0; for (const t of p.tracks) for (const c of t.clips) d = Math.max(d, c.start + c.dur); return d; };
 export const mainTrack = (p = S.proj) => p.tracks[0];
 export const selClips = () => [...S.sel].map((i) => find(i)?.clip).filter(Boolean);
 export const cur = () => { const a = [...S.sel]; return a.length ? find(a[a.length - 1])?.clip : null; };
@@ -86,7 +86,7 @@ function settle(anc) {
 /** 保存した状態を確認している間は、編集を受け付けない */
 const peeking = () => { if (S.peek) bus.emit('peek-edit'); return !!S.peek; };
 export function commit(fn, { key, quiet, raw } = {}) {
-  if (peeking()) return false;
+  if (peeking() || !S.proj) return false;
   const b = snap(), an = raw ? [] : anchors(); const r = fn(S.proj); if (r === false) return false;
   settle(an);
   const now = performance.now();
@@ -96,12 +96,12 @@ export function commit(fn, { key, quiet, raw } = {}) {
 }
 /** ドラッグ中の変更: begin → touch(何度でも) → end で1回の取り消し単位になる */
 export const live = {
-  begin() { if (S.peek) return; if (!live0) live0 = { b: snap(), an: anchors() }; },
-  touch(fn) { if (peeking()) return; if (!live0) this.begin(); fn(S.proj); bus.emit('change', { live: true }); },
-  end() { if (!live0) return; const { b, an } = live0; live0 = null; settle(an); if (b !== snap()) { undo.push(b); redo = []; lastKey = ''; bus.emit('change', {}); save(); } },
+  begin() { if (S.peek || !S.proj) return; if (!live0) live0 = { b: snap(), an: anchors() }; },
+  touch(fn) { if (peeking() || !S.proj) return; if (!live0) this.begin(); fn(S.proj); bus.emit('change', { live: true }); },
+  end() { if (!live0) return; const { b, an } = live0; live0 = null; if (!S.proj) return; settle(an); if (b !== snap()) { undo.push(b); redo = []; lastKey = ''; bus.emit('change', {}); save(); } },
   get on() { return !!live0; },
 };
-function restore(from, to) { if (!from.length || peeking()) return; to.push(snap()); const id = S.proj.media; S.proj = JSON.parse(from.pop()); for (const m of id) if (!S.proj.media.find((x) => x.id === m.id)) S.proj.media.push(m); for (const i of [...S.sel]) if (!find(i)) S.sel.delete(i); lastKey = ''; bus.emit('change', { undo: true }); bus.emit('select', { keepPanel: true }); save(); }
+function restore(from, to) { if (!from.length || peeking() || !S.proj) return; to.push(snap()); const id = S.proj.media; S.proj = JSON.parse(from.pop()); for (const m of id) if (!S.proj.media.find((x) => x.id === m.id)) S.proj.media.push(m); for (const i of [...S.sel]) if (!find(i)) S.sel.delete(i); lastKey = ''; bus.emit('change', { undo: true }); bus.emit('select', { keepPanel: true }); save(); }
 export const doUndo = () => restore(undo, redo), doRedo = () => restore(redo, undo);
 
 // ---- 保存
@@ -122,6 +122,8 @@ export const save = () => { bus.emit('dirty'); saver(); };
 export function setAutosave(ms) { saver.cancel(); saver = debounce(() => saveNow(), ms); }
 /** 保存してある状態の一覧（新しい順） */
 export async function points(pid = S.proj.id) { const r = []; for (const k of (await db.keys('history')).filter((k) => String(k).startsWith(pid + '/'))) { const v = await db.get('history', k); if (v) r.push({ ...v, k }); } return r.sort((a, b) => b.at - a.at); }
+/** 編集中のプロジェクトを閉じる（ホームでの削除・名前変更が、閉じたはずの古い内容で上書きされないように） */
+export function closeProject() { saver?.cancel?.(); S.proj = null; S.peek = null; S.sel = new Set(); S.t = 0; undo = []; redo = []; live0 = null; bus.emit('select', {}); }
 export function openProject(p) { S.peek = null; S.draft = false; S.proj = p; S.sel = new Set(); S.t = 0; undo = []; redo = []; live0 = null; bus.emit('open'); bus.emit('change', {}); bus.emit('select', {}); }
 
 // ---- 段（レーン）
@@ -221,7 +223,7 @@ export function cutRanges(p, ranges, { tid = null } = {}) {
 
 // ---- 値の変更（キーフレームがあれば再生位置のキーを更新）
 export const lt = (c) => clamp(S.t - c.start, 0, c.dur);
-export function setProp(c, p, v) { const ks = c.kf?.[p]; if (ks?.length) setKey(c, p, lt(c), v); else setPath(c, p, v); }
+export function setProp(c, p, v) { if (!c) return; const ks = c.kf?.[p]; if (ks?.length) setKey(c, p, lt(c), v); else setPath(c, p, v); }
 export const val = (c, p, def) => pv(c, p, lt(c), def);
 export const hasKeyAt = (c, props) => keyTimes(c, props).some((t) => Math.abs(t - lt(c)) < 0.5 / S.proj.fps + 0.005);
 export function toggleKey(c, props) {

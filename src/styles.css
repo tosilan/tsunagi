@@ -84,3 +84,4 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:calc
 .chips button small{margin-left:5px;opacity:.6;font-size:.85em;font-weight:400}.chips.sub{margin-top:-2px}.chips.hue button{padding:4px 11px}
 h4.grp{display:flex;align-items:baseline;gap:6px;margin:16px 0 6px;font-size:.95em;font-weight:700;color:var(--ink)}h4.grp small{color:var(--mut);font-weight:400}.cnt{margin:2px 0 4px}.more{height:1px}
 @media (hover:none){.card .fv{width:22px;height:22px;top:4px;right:4px;opacity:.7;background:rgba(0,0,0,.35)}.card .fv svg{width:12px;height:12px}}.chips .on small{opacity:.8;color:inherit}
+@media (max-width:440px){#trans .ib{min-width:calc(29px*var(--u));flex:0 1 auto}#trans .ib.play{min-width:calc(38px*var(--u))}#trans .time{min-width:0;flex:0 1 auto;overflow:hidden;font-size:.86em;letter-spacing:-.02em}}

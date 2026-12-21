@@ -25,6 +25,7 @@ async function probeEl(url, tag) {
   return { dur: e.duration, w: e.videoWidth || 0, h: e.videoHeight || 0 };
 }
 export async function addBlob(blob, o = {}) {
+  const proj = S.proj; if (!proj) throw Error('プロジェクトが開いていません');
   const name = o.name || blob.name || '素材', m = { id: uid(), name, size: blob.size, added: Date.now(), ...(o.meta || {}) };
   const p = TS && blob instanceof File ? TS.pathFor(blob) : ''; if (p) m.path = p;
   R(m).blob = blob; const url = URL.createObjectURL(blob); R(m).url = p ? TS.mediaUrl(p) : url;
@@ -43,7 +44,7 @@ export async function addBlob(blob, o = {}) {
     if (!m.dur || !isFinite(m.dur)) throw Error(name + ' の長さを読み取れませんでした');
   }
   if (!p) { try { await db.set('blobs', m.id, blob); } catch (e) { bus.emit('toast', '保存領域が足りないため、この素材は次回開いた時に復元できません'); } }
-  if (!o.detached) S.proj.media.push(m); return m;
+  if (!o.detached) if (S.proj !== proj) throw Error('プロジェクトを閉じたため、追加を中止しました'); proj.media.push(m); return m;
 }
 
 // ---- 画像・サムネイル

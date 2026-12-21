@@ -10,7 +10,7 @@ function peek(i) {
   const now = new Set(allClips(o).map((c) => c.id)); S.sel = new Set(); S.peek = { orig: o, lost: new Set(allClips(p).filter((c) => !now.has(c.id)).map((c) => c.id)) }; show(p); draw();
 }
 export const restoring = () => !!el;
-export async function openRestore() { if (el) return closeRestore(); await saveNow(); L = await points(); at = -1; bus.emit('open-panel', null); head = h('div.rh'); list = h('div.rl'); acts = h('div.ra'); el = h('section.rst', { 'aria-label': '保存した状態から復元' }, head, list, acts); document.getElementById('tl').append(el); document.body.classList.add('resto'); showMain(); draw(); }
+export async function openRestore() { if (el) return closeRestore(); const pid = S.proj?.id; if (!pid) return; await saveNow(); L = await points(pid); if (S.proj?.id !== pid || el) return; at = -1; bus.emit('open-panel', null); head = h('div.rh'); list = h('div.rl'); acts = h('div.ra'); el = h('section.rst', { 'aria-label': '保存した状態から復元' }, head, list, acts); document.getElementById('tl').append(el); document.body.classList.add('resto'); showMain(); draw(); }
 export function closeRestore() { if (S.peek) { const o = S.peek.orig; S.peek = null; show(o); } el?.remove(); el = null; document.body.classList.remove('resto'); }
 function draw() {
   const now = S.peek?.orig || S.proj, x = L[at], n0 = allClips(now).length; head.replaceChildren(h('b', x ? when(x.at) + 'の状態を表示中' : '保存した状態から復元'), h('small', x ? `${ago(x.at)}・クリップ${allClips().length}個（今は${n0}個）` : L.length ? '画像を押すと、その時のタイムラインを確かめられます' : 'まだ保存された状態がありません'), h('span.sp'), ib('x', '閉じる', closeRestore, '', 18));
