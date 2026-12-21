@@ -1,6 +1,6 @@
 {
   "name": "tsunagi-editor",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "日本語の動画編集アプリ",
   "main": "electron/main.js",
   "scripts": {

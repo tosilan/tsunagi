@@ -190,7 +190,7 @@ export function repeatClip(n) {
 }
 export function freeze(dur = 3) {
   const t = S.t, c = [cur(), mainTrack().clips.find((c) => inClip(c, t))].find((c) => c && c.type === 'video' && inClip(c, t) && c.freeze == null); if (!c) return null; let id;
-  commit((p) => { const { track } = find(c.id, p), lt = clamp(t - c.start, 0, c.dur - 1e-3), st = srcTime(c, lt), f = clone(c), base = ['x', 'y', 'scale', 'rot', 'op']; f.id = id = uid(); f.freeze = st; f.dur = dur; f.vol = 0; delete f.curve; delete f.tr; f.kf = {}; base.forEach((k) => (f[k] = pv(c, k, lt, f[k]))); if (f.anim) f.anim = {};
+  commit((p) => { const { track } = find(c.id, p), lt = clamp(t - c.start, 0, c.dur - 1e-3), st = srcTime(c, lt), f = clone(c), base = ['x', 'y', 'scale', 'sx', 'sy', 'rot', 'op']; f.id = id = uid(); f.freeze = st; f.dur = dur; f.vol = 0; delete f.curve; delete f.tr; f.kf = {}; base.forEach((k) => (f[k] = pv(c, k, lt, f[k]))); if (f.anim) f.anim = {};
     const r = splitClip(track, c, t); const i = r ? track.clips.indexOf(r) : lt < c.dur / 2 ? track.clips.indexOf(c) : track.clips.indexOf(c) + 1;
     f.start = r ? r.start : lt < c.dur / 2 ? c.start : c.start + c.dur; track.clips.slice(i).forEach((x) => (x.start += dur)); track.clips.splice(i, 0, f); });
   select(id); return id;
@@ -199,7 +199,7 @@ export function group() { const ids = [...S.sel]; if (ids.length < 2) return; co
 export function ungroup() { commit(() => selClips().forEach((c) => { delete c.group; delete c.gcol; })); }
 export function copy() { const cs = selClips(); if (!cs.length) return false; const t0 = Math.min(...cs.map((c) => c.start)); S.clipboard = cs.map((c) => ({ c: clone(c), off: c.start - t0, type: find(c.id).track.type })); return true; }
 export function paste() { if (!S.clipboard) return; const nw = [], gm = {}; commit((p) => S.clipboard.forEach(({ c, off, type }) => { const r = clone(c); r.id = uid(); if (r.group) r.group = gm[r.group] ||= uid(); if (r.mid && !p.media.find((m) => m.id === r.mid)) return; r.start = S.t + off; nw.push(r.id); type === 'main' ? addToMain(p, r, r.start) : place(p, r, type); })); select(nw); }
-const STYLE = ['x', 'y', 'scale', 'rot', 'op', 'fit', 'blend', 'mask', 'key', 'seg', 'filter', 'adj', 'curves', 'hsl', 'lut', 'fx', 'anim', 'mb', 'flipH', 'flipV', 'kf'];
+const STYLE = ['x', 'y', 'scale', 'sx', 'sy', 'rot', 'op', 'fit', 'blend', 'mask', 'key', 'seg', 'filter', 'adj', 'curves', 'hsl', 'lut', 'fx', 'anim', 'mb', 'flipH', 'flipV', 'kf'];
 export function copyStyle() { const c = cur(); if (!c) return; S.style = { type: c.type, v: clone(Object.fromEntries(STYLE.map((k) => [k, c[k]]))), text: c.text && clone({ ...c.text, s: undefined }) }; }
 export function pasteStyle() { if (!S.style) return; commit(() => selClips().forEach((c) => { for (const k of STYLE) { if (c.type === 'text' && S.style.type !== 'text' && ['x', 'y', 'scale'].includes(k)) continue; const v = S.style.v[k]; v === undefined ? delete c[k] : (c[k] = clone(v)); } if (c.text && S.style.text) c.text = { ...clone(S.style.text), s: c.text.s }; })); }
 /** メイン ⇄ オーバーレイ */
@@ -233,4 +233,4 @@ export function toggleKey(c, props) {
     else for (const p of props) { const v = pv(c, p, t); if (typeof v === 'number') setKey(c, p, t, v); }
   });
 }
-export const POSE = ['x', 'y', 'scale', 'rot', 'op'];
+export const POSE = ['x', 'y', 'scale', 'sx', 'sy', 'rot', 'op'];

@@ -173,5 +173,5 @@ import { TELOPS, TELOP_CATS, hueTag } from './telops.js'; import { TV, TV_CATS }
 for (const x of TEMPLATES) x.hue ||= hueTag(x.o);
 /** テンプレートの分類: 全カテゴリ名と、まとまり（グループ） */
 export const TPL_CATS = [...T_CATS, ...TELOP_CATS, ...TV_CATS];
-export const TPL_GROUPS = [['テレビ番組風', TV_CATS.map((_, i) => i + 15)], ['テロップ集', TELOP_CATS.map((_, i) => i + 10)], ['スタイル', T_CATS.map((_, i) => i)]];
+export const TPL_GROUPS = [['テロップ集', TELOP_CATS.map((_, i) => i + 10)], ['テレビ番組風', TV_CATS.map((_, i) => i + 15)], ['スタイル', T_CATS.map((_, i) => i)]];
 export const TPM = Object.fromEntries(TEMPLATES.map((x) => [x.id, x]));

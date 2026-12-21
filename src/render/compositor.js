@@ -115,7 +115,7 @@ export class Compositor {
   }
   // ---- クリップの姿勢
   pose(c, t, proj, info) {
-    const lt = t - c.start, q = { x: pv(c, 'x', lt, 0), y: pv(c, 'y', lt, 0), s: pv(c, 'scale', lt, 1), rot: pv(c, 'rot', lt, 0), op: pv(c, 'op', lt, 1), rx: pv(c, 'rx', lt, 0), ry: pv(c, 'ry', lt, 0), blur: 0, rev: [0, 0], sx: c.sx ?? 1, sy: c.sy ?? 1 };
+    const lt = t - c.start, q = { x: pv(c, 'x', lt, 0), y: pv(c, 'y', lt, 0), s: pv(c, 'scale', lt, 1), rot: pv(c, 'rot', lt, 0), op: pv(c, 'op', lt, 1), rx: pv(c, 'rx', lt, 0), ry: pv(c, 'ry', lt, 0), blur: 0, rev: [0, 0], sx: pv(c, 'sx', lt, 1), sy: pv(c, 'sy', lt, 1) };
     const add = (a, k = 1) => { if (a.x) q.x += a.x; if (a.y) q.y += a.y; if (a.s != null) q.s *= a.s; if (a.rot) q.rot += a.rot; if (a.op != null) q.op *= a.op; if (a.rx) q.rx += a.rx; if (a.ry) q.ry += a.ry; if (a.blur) q.blur += a.blur; if (a.rev) q.rev = a.rev; };
     const an = c.anim; if (an) {
       if (an.in && lt < an.in.d) { const a = AINM[an.in.id]; a && add(a.f(ease(an.in.e || a.e, clamp(lt / an.in.d, 0, 1)))); }
