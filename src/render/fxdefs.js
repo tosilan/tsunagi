@@ -3,7 +3,7 @@
 const P = (n, d = 0.5, min = 0, max = 1) => ({ n, d, min, max });
 const X = (id, name, cat, ps, src, o = {}) => ({ id, name, cat, ps, src, ...o });
 const B = (id, name, ps, src, o = {}) => X(id, name, 0, [...ps, P('BPM（拍が無い時）', 120, 40, 220)], src, { tempo: 1, ...o });
-export const FX_CATS = ['テンポ・ビート', 'ぼかし・画質', '動き', 'グリッチ', '光', '粒子・天気', 'レトロ', 'アート', '分割'];
+export const FX_CATS = ['テンポ・ビート', 'ぼかし・画質', '動き', 'グリッチ', '光', '粒子・天気', 'レトロ', 'アート', '分割', 'ゆがみ・変形', '仕上げ・合成'];
 export const FX = [
   // ---- テンポ・ビート  beat=拍の瞬間に1で減っていく bi=何拍目か bp=拍の中の進み(0..1)。拍マークが無い時はBPMで動く
   B('tpunch', 'パンチズーム', [P('強さ', 0.5)], `vec4 fx(vec2 u){vec4 s=vec4(0);float j=rnd(u*res);for(int i=0;i<12;i++){float z=1.-beat*p0*.34*(1.+(float(i)+j)*.035);s+=S((u-.5)*z+.5);}return s/12.;}`),
@@ -103,12 +103,32 @@ export const FX = [
   X('grid', 'マルチ画面', 8, [P('列', 3, 2, 6), P('時間差の色', 0)], `vec4 fx(vec2 u){float n=floor(p0);vec2 q=u*n;vec4 c=S(fract(q));float h=rnd(floor(q));return vec4(mix(c.rgb,c.rgb*hsv(vec3(h,.5,1.2)),p1),c.a);}`),
   X('tunnel', '無限ズーム', 8, [P('速さ', 0.4), P('段差', 0.5)], `vec4 fx(vec2 u){vec2 q=u-.5;float k=mix(.8,.4,p1);float r=max(abs(q.x),abs(q.y))*2.;float z=log(max(r,1e-3))/log(k)+t*p0;float f=floor(z);q*=pow(k,-(f-t*p0)+0.)*1.;q/=max(1e-4,1.);vec2 w=q*1.+.5;return M(w);}`),
   X('ghost', '残像', 8, [P('数', 4, 1, 8), P('ずれ', 0.4), P('動き', 0.4)], `vec4 fx(vec2 u){vec4 c=S(u);for(float i=1.;i<9.;i++){if(i>p0)break;vec2 d=vec2(sin(t*p2*4.+i*.4),cos(t*p2*3.+i*.5)*.4)*p1*.06*i;vec4 g=S(u-d)*.5/i;c=vec4(1.-(1.-c.rgb)*(1.-g.rgb),max(c.a,g.a));}return c;}`),
+  // ---- ゆがみ・変形（映像制作ソフトの定番を独自に実装）
+  X('turb', 'タービュレント', 9, [P('量', 0.4), P('大きさ', 0.4), P('速さ', 0.3)], `vec4 fx(vec2 u){vec2 q=u*vec2(asp,1.)*(1.5+(1.-p1)*9.)+t*p2*1.2;vec2 d=vec2(fbm(q),fbm(q+5.2))-.5;return M(u+d*p0*.12);}`),
+  X('wavew', 'ウェーブワープ', 9, [P('高さ', 0.35), P('波の数', 0.3), P('速さ', 0.4), P('向き（0=横 1=縦）', 0, 0, 1)], `vec4 fx(vec2 u){float w=3.+p1*40.,s=t*(1.+p2*9.);vec2 d=p3<.5?vec2(0.,sin(u.x*w+s)):vec2(sin(u.y*w+s),0.);return M(u+d*p0*.04);}`),
+  X('polar', '極座標', 9, [P('強さ', 1), P('回転', 0, -1, 1)], `vec4 fx(vec2 u){vec2 q=(u-.5)*vec2(asp,1.);float a=fract(atan(q.x,q.y)/6.28318+.5+p1*.5),r=length(q)/(.5*length(vec2(asp,1.)));vec4 c=M(vec2(a,1.-clamp(r,0.,1.)));return mix(S(u),c,p0);}`),
+  X('sphere', '球面化', 9, [P('強さ', 0.5, -1, 1), P('大きさ', 0.5), P('横の位置', 0, -0.5, 0.5), P('縦の位置', 0, -0.5, 0.5)], `vec4 fx(vec2 u){vec2 C=vec2(.5+p2,.5+p3),q=(u-C)*vec2(asp,1.);float R=.12+p1*.5,r=length(q);if(r>=R||r<1e-4)return S(u);float k=r/R;q=q/r*R*pow(k,exp(p0*1.1));return S(q/vec2(asp,1.)+C);}`),
+  X('lensd', 'レンズ歪み', 9, [P('歪み（−で糸巻き）', 0.4, -1, 1), P('拡大', 0.2)], `vec4 fx(vec2 u){vec2 q=(u-.5)*vec2(asp,1.);float r2=dot(q,q);q*=(1.+p0*r2*1.1)/(1.+p1*.6+max(p0,0.)*.25);vec2 w=q/vec2(asp,1.)+.5;return (w.x<0.||w.x>1.||w.y<0.||w.y>1.)?vec4(0,0,0,1):S(w);}`),
+  X('mtile', 'モーションタイル', 9, [P('1枚の大きさ', 0.5, 0.1, 1), P('横にずらす', 0, -1, 1), P('縦にずらす', 0, -1, 1), P('つなぎ目を反転', 1, 0, 1)], `vec4 fx(vec2 u){vec2 g=(u-.5)/p0+.5+vec2(p1,p2);return p3>.5?M(g):texture(tex,fract(g));}`),
+  X('glass', 'ガラス越し', 9, [P('ゆがみ', 0.4), P('粒の大きさ', 0.4), P('光沢', 0.4)], `vec4 fx(vec2 u){vec2 q=u*vec2(asp,1.)*(2.+(1.-p1)*14.);float h=fbm(q),hx=fbm(q+vec2(.04,0)),hy=fbm(q+vec2(0,.04));vec2 n=vec2(h-hx,h-hy);vec4 c=M(u+n*p0*.5);float l=max(0.,dot(normalize(vec3(n*10.,1.)),normalize(vec3(-.5,-.6,1.))));c.rgb+=c.a*pow(l,24.)*p2*.8;return clamp(c,0.,1.);}`),
+  X('ripple2', '波紋', 9, [P('強さ', 0.4), P('細かさ', 0.4), P('速さ', 0.4)], `vec4 fx(vec2 u){vec2 q=(u-.5)*vec2(asp,1.);float r=length(q),w=sin(r*(18.+p1*90.)-t*(2.+p2*12.))*p0*.018*smoothstep(0.,.08,r);return M(u+normalize(q+1e-5)/vec2(asp,1.)*w);}`),
+  X('flag', 'はためき', 9, [P('強さ', 0.4), P('速さ', 0.4)], `vec4 fx(vec2 u){float ph=u.x*7.-t*(2.+p1*6.),w=sin(ph)*p0*.045*(.2+u.x);vec4 c=S(u+vec2(0.,w));c.rgb*=1.+cos(ph)*p0*.35*(.2+u.x);return clamp(c,0.,1.);}`),
+  // ---- 仕上げ・合成  文字や切り抜いた人物の形（不透明な部分）に効く物が多い
+  X('dshadow', 'ドロップシャドウ', 10, [P('濃さ', 0.6), P('向き', 0.125), P('距離', 0.3), P('ぼかし', 0.3)], `vec4 fx(vec2 u){vec4 c=S(u);float a=p1*6.28318;vec2 o=vec2(cos(a),sin(a))*p2*.04*vec2(1.,asp);float sh=texture(blurT,u-o).a*p0;return c+vec4(col*sh,sh)*(1.-c.a);}`, { col: '#000000', blur: (p) => 0.002 + p[3] * 0.03 , alpha: 1 }),
+  X('bevel', 'ベベル（立体）', 10, [P('強さ', 0.6), P('幅', 0.3), P('光の向き', 0.625)], `vec4 fx(vec2 u){vec2 e=1.5/res;float ax=texture(blurT,u+vec2(e.x,0)).a-texture(blurT,u-vec2(e.x,0)).a,ay=texture(blurT,u+vec2(0,e.y)).a-texture(blurT,u-vec2(0,e.y)).a;float a=p2*6.28318;vec3 n=normalize(vec3(-ax,-ay,.06+p1*.1)),L=normalize(vec3(cos(a),sin(a),.7));vec4 c=S(u);float l=dot(n,L)-L.z;c.rgb=clamp(c.rgb+c.a*l*p0*1.2,0.,c.a);return c;}`, { blur: (p) => 0.002 + p[1] * 0.012 , alpha: 1 }),
+  X('stroke', '輪郭線', 10, [P('太さ', 0.3), P('濃さ', 1)], `vec4 fx(vec2 u){vec4 c=S(u);float m=0.,r=p0*.03;for(int i=0;i<24;i++){float a=float(i)*.2618;m=max(m,S(u+vec2(cos(a)/asp,sin(a))*r).a);m=max(m,S(u+vec2(cos(a)/asp,sin(a))*r*.5).a);}m*=p1;return c+vec4(col*m,m)*(1.-c.a);}`, { col: '#ffffff' , alpha: 1 }),
+  X('rough', 'ラフエッジ', 10, [P('荒さ', 0.5), P('細かさ', 0.5), P('動き', 0.2)], `vec4 fx(vec2 u){float n=fbm(u*vec2(asp,1.)*(8.+p1*50.)+t*p2*2.),b=texture(blurT,u).a;float a=smoothstep(.47,.53,b+(n-.5)*p0*.9);return S(u)*a;}`, { blur: (p) => 0.003 + p[0] * 0.012 , alpha: 1 }),
+  X('gradov', 'グラデーション重ね', 10, [P('強さ', 0.5), P('向き', 0.25), P('2色目の色相', 0.6)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 b=c.a>0.?c.rgb/c.a:vec3(0);float a=p1*6.28318;vec2 d=vec2(cos(a),sin(a));float g=clamp(dot((u-.5)*vec2(asp,1.),d)/(.5*(abs(d.x)*asp+abs(d.y)))*.5+.5,0.,1.);vec3 G=mix(col,hsv(vec3(p2,.75,1.)),g),r=mix(2.*b*G,1.-2.*(1.-b)*(1.-G),step(.5,b));return vec4(mix(b,r,p0)*c.a,c.a);}`, { col: '#ff5a7a' }),
+  X('fractal', 'フラクタルノイズ', 10, [P('強さ', 0.5), P('大きさ', 0.4), P('流れる速さ', 0.3)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 b=c.a>0.?c.rgb/c.a:vec3(0);vec2 q=u*vec2(asp,1.)*(1.5+(1.-p1)*10.);float n=fbm(q+vec2(t*p2*.6,t*p2*.25)+fbm(q*.7-t*p2*.2)*1.5);vec3 N=vec3(n),r=b-(1.-2.*N)*b*(1.-b)*1.6;return vec4(clamp(mix(b,r,p0),0.,1.)*c.a,c.a);}`),
+  X('tritone', 'トライトーン', 10, [P('強さ', 0.8), P('影の色相', 0.62), P('中間の色相', 0.08)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 b=c.a>0.?c.rgb/c.a:vec3(0);float l=lum(b);vec3 sh=hsv(vec3(p1,.75,.22)),md=hsv(vec3(p2,.55,.62)),hi=vec3(1.,.97,.92),r=l<.5?mix(sh,md,l*2.):mix(md,hi,l*2.-1.);return vec4(mix(b,r,p0)*c.a,c.a);}`),
+  X('keepcol', '一色だけ残す', 10, [P('強さ', 1), P('色の幅', 0.35), P('なめらかさ', 0.3)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 b=c.a>0.?c.rgb/c.a:vec3(0);vec3 Y=vec3(.299,.587,.114);vec2 cc=vec2(b.b-dot(b,Y),b.r-dot(b,Y)),kc=vec2(col.b-dot(col,Y),col.r-dot(col,Y));float m=1.-smoothstep(p1*.3,p1*.3+p2*.25+.01,distance(cc,kc));return vec4(mix(b,mix(vec3(lum(b)),b,m),p0)*c.a,c.a);}`, { col: '#e8323c' }),
+  X('colorize', 'カラー化', 10, [P('強さ', 0.8), P('明るさ', 0.5)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 b=c.a>0.?c.rgb/c.a:vec3(0);float l=clamp(lum(b)*(.6+p1*.8),0.,1.);vec3 r=l<.5?col*l*2.:mix(col,vec3(1),l*2.-1.);return vec4(mix(b,r,p0)*c.a,c.a);}`, { col: '#3f8cff' }),
 ];
 export const FXM = Object.fromEntries(FX.map((f) => [f.id, f]));
 
 // ---- 切り替え  A(u)=前 B(u)=次 p=0..1
 const T = (id, name, cat, src, d = 0.5) => ({ id, name, cat, src, d });
-export const TR_CATS = ['基本', 'スライド', 'カメラ', '図形', '光・グリッチ', '立体', 'テンポ'];
+export const TR_CATS = ['基本', 'スライド', 'カメラ', '図形', '光・グリッチ', '立体', 'テンポ', 'プロ'];
 const sl = (x, y) => `vec4 tr(vec2 u){vec2 d=vec2(${x}.,${y}.);vec2 a=u-d*p;vec2 b=a+d;return (a.x>=0.&&a.x<=1.&&a.y>=0.&&a.y<=1.)?A(a):B(b);}`;
 const wp = (e) => `vec4 tr(vec2 u){float k=${e};return mix(B(u),A(u),smoothstep(p*1.12-.12,p*1.12,k));}`;
 const cov = (x, y) => `vec4 tr(vec2 u){vec2 d=vec2(${x}.,${y}.);vec2 b=u+d*(1.-p);vec4 a=A(u+d*-.25*p);a.rgb*=1.-.45*p;return (b.x>=0.&&b.x<=1.&&b.y>=0.&&b.y<=1.)?B(b):a;}`;
@@ -158,7 +178,15 @@ export const TR = [
   T('stripF', '高速ストライプ', 6, `vec4 tr(vec2 u){float i=floor(u.y*9.),k=clamp(p*2.4-rnd(vec2(i,3.))*1.4,0.,1.);k=1.-pow(1.-k,3.);float s=mod(i,2.)*2.-1.,x=u.x+s*k;return (x>=0.&&x<=1.)?A(vec2(x,u.y)):B(vec2(x-s,u.y));}`, 0.35),
   T('strobeC', 'ストロボ切替', 6, `vec4 tr(vec2 u){float i=floor(p*8.);vec4 c=(p<.5)!=(mod(i,4.)==2.)?A(u):B(u);return mod(i,2.)<.5&&p>.12&&p<.88?mix(c,vec4(1),.55):c;}`, 0.4),
   T('spinS', '高速スピン', 6, `vec4 tr(vec2 u){float k=p<.5?pow(p*2.,2.5):pow(2.-p*2.,2.5);vec4 c=vec4(0);float j=rnd(u*res);for(int i=0;i<16;i++){float a=(p<.5?1.:-1.)*k*(1.5+(float(i)+j)*.035);vec2 q=rot(a)*((u-.5)*vec2(asp,1.))*(1.-k*.4)/vec2(asp,1.)+.5;c+=p<.5?AM(q):BM(q);}return c/16.;}`, 0.35),
+  T('xzoom', 'クロスズーム', 7, `vec4 tr(vec2 u){float k=sin(p*3.1416);vec4 c=vec4(0);float j=rnd(u*res);for(int i=0;i<12;i++){float z=1.-k*.3*(float(i)+j)/12.;vec2 q=(u-.5)*z+.5;c+=mix(AM(q),BM(q),smoothstep(.3,.7,p));}return c/12.;}`, 0.6),
+  T('blockd', 'ブロックディゾルブ', 7, `vec4 tr(vec2 u){float b=rnd(floor(u*vec2(asp,1.)*22.)+3.);return b<p?B(u):A(u);}`, 0.6),
+  T('cardw', 'カードワイプ', 7, `vec4 tr(vec2 u){float n=10.,i=floor(u.x*n),k=clamp(p*1.7-i/n*.7,0.,1.),s=abs(cos(k*3.1416));float x=(fract(u.x*n)-.5)/max(s,.002)+.5;if(x<0.||x>1.)return vec4(0,0,0,1);vec2 q=vec2((i+x)/n,u.y);vec4 c=k<.5?A(q):B(q);c.rgb*=.55+.45*s;return c;}`, 0.8),
+  T('irisd', 'ひし形アイリス', 7, `vec4 tr(vec2 u){float d=abs(u.x-.5)*asp+abs(u.y-.5),R=p*(asp+1.)*.52;return mix(A(u),B(u),1.-smoothstep(R-.01,R+.01,d));}`, 0.6),
+  T('ink', 'インクのにじみ', 7, `vec4 tr(vec2 u){float n=fbm(u*vec2(asp,1.)*3.5)*.7+fbm(u*vec2(asp,1.)*11.)*.3;float m=smoothstep(0.,.06,p*1.3-.15-n*.95+.12);return mix(A(u),B(u),m);}`, 0.8),
+  T('liquid', '流体ディゾルブ', 7, `vec4 tr(vec2 u){float k=sin(p*3.1416);vec2 q=u*vec2(asp,1.)*3.;vec2 d=(vec2(fbm(q+p*2.),fbm(q+7.-p*2.))-.5)*k*.18;return mix(AM(u+d),BM(u-d),smoothstep(.25,.75,p));}`, 0.7),
+  T('lsweep', '光のスイープ切替', 7, `vec4 tr(vec2 u){float x=u.x+(u.y-.5)*.4-(p*1.6-.3),g=exp(-x*x*40.);vec4 c=x>0.?A(u):B(u);return vec4(c.rgb+(1.-c.rgb)*g*.9,c.a);}`, 0.6),
+  T('pushz', '押し出しズーム', 7, `vec4 tr(vec2 u){float e=p*p*(3.-2.*p);vec2 a=(u-.5)/(1.-e*.5)+.5-vec2(e,0.),b=(u-.5)/(.5+e*.5)+.5+vec2(1.-e,0.);return (a.x>=0.&&a.x<=1.)?mix(A(a),vec4(0,0,0,1),e*.5):(b.x>=0.&&b.x<=1.&&b.y>=0.&&b.y<=1.)?B(b):vec4(0,0,0,1);}`, 0.6),
 ];
 export const TRM = Object.fromEntries(TR.map((f) => [f.id, f]));
-export const BLENDS = [['normal', '通常'], ['screen', 'スクリーン'], ['multiply', '乗算'], ['overlay', 'オーバーレイ'], ['softlight', 'ソフトライト'], ['hardlight', 'ハードライト'], ['add', '加算'], ['lighten', '比較(明)'], ['darken', '比較(暗)'], ['dodge', '覆い焼き'], ['burn', '焼き込み'], ['difference', '差の絶対値'], ['exclusion', '除外'], ['subtract', '減算'], ['hue', '色相'], ['color', 'カラー'], ['lum', '輝度']];
+export const BLENDS = [['normal', '通常'], ['screen', 'スクリーン'], ['multiply', '乗算'], ['overlay', 'オーバーレイ'], ['softlight', 'ソフトライト'], ['hardlight', 'ハードライト'], ['add', '加算'], ['lighten', '比較(明)'], ['darken', '比較(暗)'], ['dodge', '覆い焼き'], ['burn', '焼き込み'], ['difference', '差の絶対値'], ['exclusion', '除外'], ['subtract', '減算'], ['hue', '色相'], ['color', 'カラー'], ['lum', '輝度'], ['stencilA', '型抜き（形）'], ['stencilL', '型抜き（明るさ）'], ['silA', 'くり抜き（形）'], ['silL', 'くり抜き（明るさ）']];
 export const MASKS = [['line', '直線', 'minus'], ['mirror', 'ミラー', 'equal'], ['circle', '円', 'circle'], ['rect', '長方形', 'square'], ['heart', 'ハート', 'heart'], ['star', '星', 'star'], ['diamond', 'ひし形', 'diamond']];

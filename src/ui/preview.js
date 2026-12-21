@@ -9,7 +9,7 @@ import { audio, beatTimes } from '../audio/engine.js';
 import { beatFn, beatAtFn } from '../core/exporter.js';
 import { liveMask } from '../ai/segment.js';
 import { cfg } from './config.js';
-import { ic, toast } from './widgets.js';
+import { ic, toast } from './widgets.js'; import { initScopes } from './scopes.js';
 
 export const ui = { panel: null, box: null, onBox: null, eyedrop: null };
 let comp, cv, stage, ov, box, guides, dirty = true, bt = () => -1, ba = () => null; const pool = new Map();
@@ -49,7 +49,7 @@ const replay = debounce(() => { if (S.playing) audio.play(S.t); }, 90);
 function tick() {
   requestAnimationFrame(tick); if (!S.proj || !comp || document.body.dataset.view !== 'edit') return;
   if (S.playing && !audio.sess?.wait) { const D = projDur(), r = S.proj.range && S.loop ? S.proj.range : [0, D]; let t = audio.time(); if (t >= (S.loop ? r[1] : D)) { if (S.loop) { S.t = r[0]; audio.play(r[0]); return; } S.t = D; pause(); return; } S.t = t; bus.emit('time'); dirty = true; }
-  if (dirty) { dirty = false; try { preload(); comp.render(S.proj, Math.min(S.t, Math.max(0, projDur() - 1e-3)), prov); } catch (e) { if (!tick.err) { tick.err = 1; console.error(e); toast('表示エラー: ' + e.message.slice(0, 80)); } } drawOverlay(); }
+  if (dirty) { dirty = false; try { preload(); comp.render(S.proj, Math.min(S.t, Math.max(0, projDur() - 1e-3)), prov); bus.emit('rendered'); } catch (e) { if (!tick.err) { tick.err = 1; console.error(e); toast('表示エラー: ' + e.message.slice(0, 80)); } } drawOverlay(); }
 }
 export function fit() {
   if (!S.proj || !stage) return; const r = stage.getBoundingClientRect(), p = S.proj, pad = innerWidth < 900 ? 15 : 22, k = Math.min((r.width - pad * 2) / p.w, (r.height - pad * 2) / p.h); if (k <= 0) return; const w = Math.max(40, p.w * k), hh = Math.max(40, p.h * k); for (const e of [cv, ov]) { e.style.width = w + 'px'; e.style.height = hh + 'px'; }
@@ -106,7 +106,7 @@ export function initPreview(el) {
   bus.on('frame thumbs', () => (dirty = true)); bus.on('select cfg panel', () => { dirty = true; }); bus.on('cfg open', fit);
   bus.on('change', (x) => { const bl = beatTimes(); bt = beatFn(bl); ba = beatAtFn(bl); const D = projDur(); if (S.t > D) S.t = D; dirty = true; tick.err = 0; if (S.playing && !x?.live) { S.t = audio.time(); replay(); } if (comp.ar !== S.proj.w / S.proj.h) { comp.ar = S.proj.w / S.proj.h; fit(); } }); bus.on('open', () => { for (const id of [...pool.keys()]) drop(id); comp.tex.forEach((e) => comp.gl.deleteTexture(e.tex)); comp.tex.clear(); audio.stop(); S.playing = false; bus.emit('play'); });
   S.thumbFn = () => { try { const c = document.createElement('canvas'), k = 240 / Math.max(comp.W, comp.H); c.width = comp.W * k; c.height = comp.H * k; c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.7); } catch { return null; } };
-  tick();
+  initScopes(stage, cv); tick();
 }
 /** 高画質の静止画を作る */
 export async function still() { const { w, h: hh } = S.proj, W = comp.W, H = comp.H; comp.resize(w, hh); comp.render(S.proj, S.t, prov); await new Promise((r) => setTimeout(r, 60)); comp.render(S.proj, S.t, prov); const b = await new Promise((r) => cv.toBlob(r, 'image/png')); comp.resize(W, H); dirty = true; return b; }

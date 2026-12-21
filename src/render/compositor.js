@@ -21,7 +21,7 @@ const VS = `#version 300 es
 in vec2 a;uniform mat4 m;out vec2 v;void main(){v=a;gl_Position=m*vec4(a,0.,1.);}`;
 const CLIP = HEAD + `
 uniform vec4 crop;uniform vec2 flip,rect,texel;uniform float op,wgt;uniform float aj[17],fl[17];uniform vec3 fs,fh;uniform float fbw,famt;uniform bool hasF,hasA;
-uniform bool hasCurve,hasHsl,hasLut;uniform sampler2D curT;uniform vec3 hsl[8];uniform sampler3D lutT;uniform float lutAmt;
+uniform bool hasCurve,hasHsl,hasLut,hasW;uniform vec3 wl,wm,wh;uniform sampler2D curT;uniform vec3 hsl[8];uniform sampler3D lutT;uniform float lutAmt;
 uniform int keyOn;uniform vec3 keyC;uniform vec4 keyP;uniform int segOn;uniform sampler2D segT;uniform vec4 segP;uniform vec3 segC;uniform int segMode;
 uniform int mType;uniform vec4 mBox;uniform vec4 mP;uniform vec2 rev;uniform float radius,border;uniform vec3 borderC;
 vec3 grade(vec3 c,float a[17],vec2 q){
@@ -43,6 +43,7 @@ void main(){
  if(segOn>0){float s=texture(segT,u).r,e=.5-segP.y*.35;float a=smoothstep(e-segP.x*.45-.02,e+segP.x*.45+.02,s);if(segMode==0){float ol=0.;if(segP.z>0.){for(int i=0;i<24;i++){float w=float(i)*.2618;vec2 d=vec2(cos(w),sin(w)*crop.w/crop.z*rect.x/rect.y)*segP.z*.05;ol=max(ol,smoothstep(.4,.6,texture(segT,u+d).r));ol=max(ol,smoothstep(.4,.6,texture(segT,u+d*.5).r));}}k=mix(segC,k,a);al*=max(a,ol);}else if(segMode==1){vec3 b=vec3(0);float n=0.;for(int i=0;i<40;i++){float w=float(i)*2.4,d=sqrt(float(i)/40.)*.06*segP.w;vec2 q=u+vec2(cos(w),sin(w)*rect.x/rect.y)*d;float z=1.-smoothstep(.3,.7,texture(segT,q).r)*.96;b+=src(q).rgb*z;n+=z;}k=mix(b/n,k,a);}else if(segMode==2){k=mix(vec3(lum(k)),k,a);}else al*=1.-a;}
  if(hasF){vec3 g=grade(k,fl,v);if(fbw>0.)g=mix(g,vec3(lum(g)),fbw);float l=lum(clamp(g,0.,1.));g+=fs*(1.-l)*(1.-l)*1.6+fh*l*l*1.6;float n=rnd(v*res+fract(t)*61.)-.5;g+=n*fl[16]*.28;k=mix(k,g,famt);}
  if(hasA){k=grade(k,aj,v);k+=(rnd(v*res+fract(t)*37.)-.5)*aj[16]*.3;}
+ if(hasW){k=max(k,0.);k+=wl*(1.-k);k=pow(k,1./max(vec3(.1),1.+wm));k*=1.+wh;}
  k=clamp(k,0.,1.);if(hasHsl)k=clamp(doHsl(k),0.,1.);if(hasCurve){k=vec3(texture(curT,vec2(k.r,.5)).r,texture(curT,vec2(k.g,.5)).g,texture(curT,vec2(k.b,.5)).b);}if(hasLut)k=mix(k,texture(lutT,k*.9697+.01515).rgb,lutAmt);
  vec2 px=(v-.5)*rect;
  if(radius>0.||border>0.){float mn=min(rect.x,rect.y);float d=box(px,rect*.5,radius*mn*.5);float a=1.-smoothstep(-1.2,.2,d);if(border>0.){float b=smoothstep(-border*mn*.12-1.,-border*mn*.12,d);k=mix(k,borderC,b);al=mix(al,1.,b);}al*=a;}
@@ -52,7 +53,7 @@ void main(){
 const BLEND = HEAD + `uniform int mode;uniform float op;
 vec3 setL(vec3 c,float l){c+=l-lum(c);float L=lum(c),n=min(c.r,min(c.g,c.b)),x=max(c.r,max(c.g,c.b));if(n<0.)c=L+(c-L)*L/(L-n);if(x>1.)c=L+(c-L)*(1.-L)/(x-L);return c;}
 float sat(vec3 c){return max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));}vec3 setS(vec3 c,float s){float n=min(c.r,min(c.g,c.b)),x=max(c.r,max(c.g,c.b));return x>n?(c-n)*s/(x-n):vec3(0);}
-void main(){vec4 s=texture(texB,v)*op,d=texture(tex,v);if(mode==0){o=s+d*(1.-s.a);return;}vec3 a=s.a>0.?s.rgb/s.a:vec3(0),b=d.a>0.?d.rgb/d.a:vec3(0),r;
+void main(){vec4 s=texture(texB,v)*op,d=texture(tex,v);if(mode>=17){vec4 r0=texture(texB,v);float m=mode==17||mode==19?r0.a:lum(r0.a>0.?r0.rgb/r0.a:vec3(0))*r0.a;if(mode>=19)m=1.-m;o=d*mix(1.,m,op);return;}if(mode==0){o=s+d*(1.-s.a);return;}vec3 a=s.a>0.?s.rgb/s.a:vec3(0),b=d.a>0.?d.rgb/d.a:vec3(0),r;
 if(mode==1)r=1.-(1.-a)*(1.-b);else if(mode==2)r=a*b;else if(mode==3)r=mix(2.*a*b,1.-2.*(1.-a)*(1.-b),step(.5,b));else if(mode==4)r=mix(b-(1.-2.*a)*b*(1.-b),b+(2.*a-1.)*(sqrt(b)-b),step(.5,a));else if(mode==5)r=mix(2.*a*b,1.-2.*(1.-a)*(1.-b),step(.5,a));else if(mode==6)r=min(a+b,1.);else if(mode==7)r=max(a,b);else if(mode==8)r=min(a,b);else if(mode==9)r=min(b/max(1.-a,.001),1.);else if(mode==10)r=1.-min((1.-b)/max(a,.001),1.);else if(mode==11)r=abs(a-b);else if(mode==12)r=a+b-2.*a*b;else if(mode==13)r=max(b-a,0.);else if(mode==14)r=setL(setS(a,sat(b)),lum(b));else if(mode==15)r=setL(a,lum(b));else r=setL(b,lum(a));
 o=vec4(s.rgb*(1.-d.a)+d.rgb*(1.-s.a)+r*s.a*d.a,s.a+d.a*(1.-s.a));}`;
 const BLUR = HEAD + `uniform vec2 dir;void main(){vec4 s=texture(tex,v)*.1964825;s+=(texture(tex,v+dir*1.4117647)+texture(tex,v-dir*1.4117647))*.2969069;s+=(texture(tex,v+dir*3.2941176)+texture(tex,v-dir*3.2941176))*.0944703;s+=(texture(tex,v+dir*5.1764706)+texture(tex,v-dir*5.1764706))*.0103813;o=s;}`;
@@ -121,6 +122,7 @@ export class Compositor {
       if (an.out && lt > c.dur - an.out.d) { const a = AINM[an.out.id]; a && add(a.f(ease(an.out.e || a.e, clamp((c.dur - lt) / an.out.d, 0, 1)))); }
       if (an.loop) { const a = ALOOPM[an.loop.id]; a && add(a.f(lt * (an.loop.k || 1), 1, c.dur * (an.loop.k || 1))); }
     }
+    if (c.wig?.amt > 0) { const f = (c.wig.f || 1.5) * 6.2832, a = c.wig.amt, h = (c.id.charCodeAt(0) || 7) * 0.37, w = (k) => Math.sin(lt * f + h * k) * 0.55 + Math.sin(lt * f * 2.13 + h * k * 1.7) * 0.3 + Math.sin(lt * f * 0.47 + k) * 0.15; if (c.wig.pos) { q.x += w(1) * a * 0.022; q.y += w(2) * a * 0.022; } if (c.wig.rot) q.rot += w(3) * a * 3.2; if (c.wig.sc) q.s *= 1 + w(4) * a * 0.05; }
     if (c.trk?.on && c.trk.pts?.length) { const a = this.track(c.trk.pts, lt), z = c.trk.pts[0]; q.x += a[0] - (c.trk.ax ?? z[1]); q.y += a[1] - (c.trk.ay ?? z[2]); if (c.trk.scale) q.s *= a[2] / z[3]; }
     if (c.stab?.on && c.stab.pts?.length && info) { const a = this.track(c.stab.pts, srcTime(c, lt)); q.x += a[0] * info.rw * q.s * 1; q.y += a[1] * info.rh * q.s; q.s *= c.stab.zoom || 1.08; }
     if (c.cam?.on && c.cam.pts?.length && info) { const a = this.track(c.cam.pts, srcTime(c, lt)), z = c.cam.zoom || 1.3, k = c.cam.k ?? 1; q.s *= z * (c.cam.auto ? clamp((c.cam.size || 0.3) / Math.max(a[2], 0.02), 0.7, 2.2) : 1); const W = info.rw * q.s, H = info.rh * q.s, mx = Math.max(0, (W - 1) / 2), my = Math.max(0, (H - 1) / 2); q.x += clamp((0.5 - a[0]) * W * k, -mx, mx); q.y += clamp((0.5 - a[1]) * H * k, -my, my); }
@@ -142,6 +144,7 @@ export class Compositor {
     const u = {}; const fl = c.filter && LOOKM[c.filter.id];
     if (fl) { u.hasF = 1; u.famt = pv(c, 'filter.amt', lt, 1); u.fl = ADJ_ORDER.map((k) => fl.a[k] || 0); u.fs = fl.s; u.fh = fl.h; u.fbw = fl.bw; }
     if (c.adj) { u.hasA = 1; u.aj = ADJ_ORDER.map((k) => pv(c, 'adj.' + k, lt, 0)); }
+    if (c.cw) { const w = (o, K, Y) => { if (!o) return [0, 0, 0]; const h = ((o.a / 6.2832) % 1 + 1) % 1, q = (v) => Math.max(0, Math.min(1, v)), c3 = [q(Math.abs(h * 6 - 3) - 1), q(2 - Math.abs(h * 6 - 2)), q(2 - Math.abs(h * 6 - 4))], m = (c3[0] + c3[1] + c3[2]) / 3; return c3.map((v) => (v - m) * (o.d || 0) * K + (o.y || 0) * Y); }; u.hasW = 1; u.wl = w(c.cw.s, 0.16, 0.12); u.wm = w(c.cw.m, 0.45, 0.35); u.wh = w(c.cw.h, 0.45, 0.4); }
     if (c.hsl) { u.hasHsl = 1; u.hsl = c.hsl.flat(); } if (c.curves) { u.hasCurve = 1; u.curT = this.curveTex(c); } if (c.lut?.d) { u.hasLut = 1; u.lutT = this.lutTex(c.lut); u.lutAmt = c.lut.amt ?? 1; } return u;
   }
   /** 1クリップを画面サイズの層へ描く */
