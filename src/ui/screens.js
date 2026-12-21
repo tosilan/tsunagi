@@ -1,6 +1,6 @@
 // ホーム・書き出し・設定
 import { h, fmt, fmtSize, uid, clone, clamp, sleep } from '../core/util.js';
-import { S, bus, points, newProject, openProject, saveNow, projDur, commit, RATIOS, sizeFor, allClips, newClip, place, setAutosave, media } from '../core/store.js';
+import { S, bus, points, migrate, newProject, openProject, saveNow, projDur, commit, RATIOS, sizeFor, allClips, newClip, place, setAutosave, media } from '../core/store.js';
 import { db, persistent } from '../core/db.js'; import { TS, R, addBlob, releaseMedia, blobOf } from '../core/media.js';
 import { exportVideo, exportAudio, exportM4a, codecs, bitrateFor } from '../core/exporter.js'; import { pack, unpack, packAll, inspect, restoreAll, usedMedia } from '../core/share.js'; import { modelInfo, modelDelete } from '../ai/asr.js'; import { fontInfo } from '../core/fontinfo.js'; import { captions, toSRT } from '../ai/captions.js'; import { importFiles } from './panels.js';
 import { ic, btn, ib, dialog, ask, prompt2, toast, seg, field, toggle, slider, sect, fold, task, progress, menu, pick, color, refresh } from './widgets.js';
@@ -27,7 +27,7 @@ const begin = (o) => { view(); openProject(newProject(o)); bus.emit('open-panel'
 /** 引数なし: 素材を選んだ時だけ編集画面へ進む */
 export async function create(o) { if (o) return begin(o); const f = await pick('video/*,audio/*,image/*,.mkv,.mov,.m4a,.flac'); if (f.length) await createWith(f); }
 export async function createWith(files) { begin({}); S.draft = true; let r = []; try { r = await importFiles(files); } finally { S.draft = false; } if (r.length) return saveNow(); S.proj = null; await home(); }
-export async function openSaved(id) { const r = await db.get('projects', id); if (!r) return toast('プロジェクトが見つかりません'); const p = { ...newProject(), ...JSON.parse(r.data) }; let miss = 0; const ks = new Set(await db.keys('blobs')); for (const m of p.media) if (!m.path && !ks.has(m.id)) miss++; view(); openProject(p); if (miss) toast(`${miss}個の素材が見つかりません。「変更」で入れ直せます`); }
+export async function openSaved(id) { const r = await db.get('projects', id); if (!r) return toast('プロジェクトが見つかりません'); let p; try { p = migrate(JSON.parse(r.data)); } catch { return toast('このプロジェクトは壊れているため開けません。「以前の状態に戻す」から戻せる場合があります'); } let miss = 0; const ks = new Set(await db.keys('blobs')); for (const m of p.media) if (!m.path && !ks.has(m.id)) miss++; view(); openProject(p); if (miss) toast(`${miss}個の素材が見つかりません。「変更」で入れ直せます`); }
 async function history(id) { const L = await points(id); const d = dialog('以前の状態に戻す', L.length ? h('div.list', L.map((x) => h('div.li', h('span', new Date(x.at).toLocaleString('ja-JP'), h('small', x.reason === '自動' ? '自動保存' : '手動保存')), btn('この状態を開く', null, async () => { const p = JSON.parse(x.data); p.updated = Date.now(); d.close(); view(); openProject(p); await saveNow('復元'); }, 'sm')))) : h('p.empty', '履歴はまだありません')); }
 export async function shareProject(p = S.proj) { await task('共有ファイルを作っています', async (g) => { const b = await pack(p, { onp: (v) => g.set(v) }); g.set(1); if (await saveBlob(b, p.name + '.tsunagi')) toast(`素材込みの共有ファイル（${fmtSize(b.size)}）を作りました` + (b.missing?.length ? `。見つからない素材が${b.missing.length}個ありました` : '')); }, { cancel: false }); }
 export async function importProject(file) {

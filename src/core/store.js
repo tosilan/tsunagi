@@ -1,7 +1,7 @@
 // プロジェクトの状態・編集操作・取り消し・自動保存
 import { uid, clamp, clone, Emitter, debounce } from './util.js';
 import { srcTime, srcLen, durFor, cropCurve, shiftKeys, pv, setKey, setPath, keyTimes } from './time.js';
-import { db } from './db.js';
+import { db } from './db.js'; import { TEXT0 } from '../render/text.js';
 
 export const bus = new Emitter();
 export const S = { proj: null, sel: new Set(), t: 0, playing: false, lane: null, clipboard: null, style: null };
@@ -18,6 +18,14 @@ export const newProject = (o = {}) => ({
   bg: { type: 'color', color: '#000000', stops: [{ p: 0, c: '#5b6ee1' }, { p: 1, c: '#e88fb4' }], ang: 135, blur: 0.5, mid: null, pat: 'dots' },
   magnet: true, link: true, master: { vol: 1, duck: 0 }, media: [], marks: [], range: null, tracks: [{ id: 'main', type: 'main', clips: [] }], ...o,
 });
+/** 以前の版で保存したプロジェクトを、今の版で読める形にそろえる。足りない項目だけを補い、今ある値は変えない */
+export const SCHEMA = 2;
+export function migrate(src) {
+  const p = { ...newProject(), ...src }, d = newProject(); for (const k of ['bg', 'master']) p[k] = { ...d[k], ...(src[k] || {}) }; for (const k of ['media', 'marks']) if (!Array.isArray(p[k])) p[k] = [];
+  if (!Array.isArray(p.tracks)) p.tracks = []; if (!p.tracks.some((t) => t.type === 'main')) p.tracks.unshift({ id: 'main', type: 'main', clips: [] });
+  for (const t of p.tracks) { if (!Array.isArray(t.clips)) t.clips = []; t.clips = t.clips.filter((c) => c && c.type && Number.isFinite(+c.start) && +c.dur > 0).map((c) => { const b = newClip(c.type); for (const k of Object.keys(b)) if (k !== 'id' && c[k] === undefined) c[k] = b[k]; if (!c.id) c.id = b.id; if (c.text && typeof c.text === 'object') c.text = { ...clone(TEXT0), ...c.text }; return c; }); }
+  p.v = SCHEMA; return p;
+}
 export const newClip = (type, o = {}) => ({
   id: uid(), type, start: 0, dur: 3, ...(type === 'audio' || type === 'video' || type === 'image' ? { in: 0, speed: 1 } : {}),
   ...(type === 'audio' || type === 'video' ? { vol: 1, fadeIn: 0, fadeOut: 0, pitch: true } : {}),
@@ -98,14 +106,14 @@ export const doUndo = () => restore(undo, redo), doRedo = () => restore(redo, un
 
 // ---- 保存
 export const saveNow = async (reason) => {
-  const p = S.proj; if (!p || S.peek || S.draft) return;
+  saver?.cancel?.(); const p = S.proj; if (!p || S.peek || S.draft) return;
   bus.emit('saving', true);
   try {
     const data = JSON.stringify(p), thumb = S.thumbFn?.();
     await db.set('projects', p.id, { id: p.id, name: p.name, updated: p.updated, dur: projDur(p), w: p.w, h: p.h, thumb, data });
-    const hk = p.id + '/' + (reason ? 'm' : 'a') + Math.floor(Date.now() / (reason ? 1 : 120000));
+    const hk = p.id + '/' + (reason === 'アップデート前' ? 'u' : reason ? 'm' : 'a') + Math.floor(Date.now() / (reason ? 1 : 120000));
     await db.set('history', hk, { pid: p.id, at: Date.now(), reason: reason || '自動', thumb, n: allClips(p).length, dur: projDur(p), data });
-    const ks = (await db.keys('history')).filter((k) => k.startsWith(p.id + '/a')).sort(); while (ks.length > 40) await db.del('history', ks.shift());
+    const ks = (await db.keys('history')).filter((k) => k.startsWith(p.id + '/a')).sort(); while (ks.length > 40) await db.del('history', ks.shift()); const us = (await db.keys('history')).filter((k) => k.startsWith(p.id + '/u')).sort(); while (us.length > 3) await db.del('history', us.shift());
     bus.emit('saving', false);
   } catch (e) { console.error(e); bus.emit('saveError', e); }
 };

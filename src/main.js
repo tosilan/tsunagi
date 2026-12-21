@@ -1,5 +1,5 @@
 import { h, fmt, clamp, fmtSize } from './core/util.js';
-import { S, bus, cur, find, select, projDur, saveNow, canUndo, canRedo, doUndo, doRedo, commit, setAutosave, removeClips, duplicate, clearSel } from './core/store.js';
+import { S, bus, cur, find, select, projDur, saveNow, canUndo, canRedo, doUndo, doRedo, commit, setAutosave, removeClips, duplicate, clearSel, migrate } from './core/store.js';
 import { TS } from './core/media.js';
 import { ic, btn, ib, toast, refresh, upd, menu, prompt2, pick, dialog } from './ui/widgets.js';
 import { cfg, applyCfg, setCfg, saveCfg } from './ui/config.js';
@@ -49,9 +49,17 @@ bus.on('tip', (o) => { const t = $('tip'); t.hidden = !o; if (o) { t.textContent
 bus.on('fullscreen', () => { document.body.classList.toggle('full'); requestAnimationFrame(fit); if (document.body.classList.contains('full')) { document.documentElement.requestFullscreen?.().catch(() => {}); const x = ib('minimize', '全画面を終わる', () => bus.emit('fullscreen'), 'fx'); x.id = 'fx'; $('stage').append(x); } else { $('fx')?.remove(); document.fullscreenElement && document.exitFullscreen?.(); } });
 let ww = wide(); addEventListener('resize', () => { document.documentElement.style.setProperty('--tlH', (cfg.tlH === 300 ? Math.round(Math.min(300, innerHeight * 0.34)) : cfg.tlH) + 'px'); if (wide() !== ww) { ww = wide(); document.body.classList.remove('sheet'); $('sheet').hidden = true; right = null; ui.panel = null; rerender(); } }); addEventListener('keydown', (e) => e.key === 'Escape' && document.body.classList.contains('full') && bus.emit('fullscreen'));
 setInterval(() => { const v = S.playing ? Math.min(1, audio.level()) : 0; $('vu')?.style.setProperty('--v', v); $('meter')?.style.setProperty('--v', v ? Math.max(0, 1 + Math.log10(v) / 2.4) : 0); }, 60);
+/** 新しい版で初めて起動した時: 念のため全プロジェクトの今の状態を「アップデート前」として残す */
+async function afterUpdate() {
+  const v = TS?.version || APPV, was = await db.get('kv', 'appver').catch(() => null); if (was === v) return; await db.set('kv', 'appver', v);
+  if (WEB) navigator.storage?.persist?.().catch(() => {}); if (!was) return; let n = 0;
+  for (const r of await db.all('projects')) { try { const p = migrate(JSON.parse(r.data)), k = `${p.id}/u${Date.now()}`; await db.set('history', k, { pid: p.id, at: Date.now(), reason: 'アップデート前', thumb: r.thumb, n: p.tracks.reduce((a, t) => a + t.clips.length, 0), dur: r.dur, data: r.data }); n++; } catch {} }
+  toast(`バージョン ${v} になりました。${n ? `プロジェクト${n}件はそのまま使えます` : ''}`);
+}
 addEventListener('visibilitychange', () => { if (document.hidden && S.proj) saveNow(); }); addEventListener('pagehide', () => S.proj && saveNow());
 
-build(); applyCfg(); setAutosave(cfg.autosave * 1000); setOnFont(() => { bus.emit('frame'); }); try { initPreview($('stage')); initTimeline($('tl')); } catch (e) { document.body.append(h('p.fatal', e.message)); throw e; } initKeys(); initDownloads(); loadFonts(); home();
+build(); applyCfg(); setAutosave(cfg.autosave * 1000); setOnFont(() => { bus.emit('frame'); }); try { initPreview($('stage')); initTimeline($('tl')); } catch (e) { document.body.append(h('p.fatal', e.message)); throw e; } initKeys(); initDownloads(); loadFonts(); home().then(afterUpdate);
+TS?.onFlush?.(() => (S.proj && document.body.dataset.view === 'edit' ? saveNow() : null));
 if (TS) { TS.onUpdate?.((m) => { if (m.ready) toast(`新しいバージョン ${m.version} の準備ができました`, ['再起動して更新', async () => { await saveNow(); TS.installUpdate(); }]); else if (m.msg) toast(m.msg); }); TS.onOpenFile?.(async (p) => { const r = await fetch(TS.mediaUrl(p)); importProject(await r.blob()); }); TS.autoUpdate?.(cfg.updates); bus.on('cfg', () => TS.autoUpdate?.(cfg.updates)); }
 import * as THUMB from './ui/thumbs.js'; import { FX, TR, FXM, TRM } from './render/fxdefs.js'; import { LOOKS, ANIM_IN, ANIM_LOOP } from './render/looks.js'; import { TEMPLATES, T_IN, T_LOOP, mkText } from './render/text.js'; import * as STORE from './core/store.js'; import * as TIME from './core/time.js'; import * as MEDIA from './core/media.js'; import * as SHARE from './core/share.js'; import * as EXP from './core/exporter.js'; import * as CAP from './ai/captions.js'; import { db } from './core/db.js';
 if (location.hash === '#debug') window.__D = { mkText, THUMB, FX, TR, LOOKS, ANIM_IN, ANIM_LOOP, TEMPLATES, T_IN, T_LOOP, STORE, TIME, MEDIA, SHARE, EXP, CAP, db, PANELS, ACTIONS };

@@ -13,6 +13,13 @@
 
 GitHub が Windows版とMac版を組み立て、Releases に置きます。証明書を持っている場合は、GitHub の Secrets に `CSC_LINK` と `CSC_KEY_PASSWORD` を登録すると署名されます。
 
+## Web版を Cloudflare Pages に置く
+`npm run pages` で `dist/pages` ができます（先に `models/web` が必要。下の「開発」を参照）。置き方は2通りです。
+- **手で置く**: Cloudflare のダッシュボードで「Workers & Pages」→「作成」→「Pages」→「アセットをアップロード」を選び、`dist/pages` の中身（配布した `Tsunagi-web-pages.zip`）を入れます。
+- **自動で置く**: このリポジトリの Settings → Secrets and variables → Actions に `CLOUDFLARE_API_TOKEN`（Cloudflare Pages の編集権限）と `CLOUDFLARE_ACCOUNT_ID` を登録します。以後 main を更新するたびに、プロジェクト名 `tsunagi` で自動的に置き直されます。
+
+保存データは端末のブラウザに残るため、版を更新してもプロジェクトは消えません。claude.ai 上のWeb版から移る時は、「全データの書き出し」で作ったファイルを Pages 版で読み込みます。
+
 ## 開発
 `npm ci` → `npm start`。Web版は `npm run web`（`dist/web`）。Web版の自動字幕を組み込むには、先に `python3 scripts/webmodel.py <SenseVoice int8のフォルダ>` で `models/web` を作ります。
 

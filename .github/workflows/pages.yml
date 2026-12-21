@@ -1,0 +1,42 @@
+# Web版を Cloudflare Pages に置く。リポジトリの Secrets に CLOUDFLARE_API_TOKEN と CLOUDFLARE_ACCOUNT_ID を登録すると動く
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.CF != ''
+      - uses: actions/setup-node@v4
+        if: env.CF != ''
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        if: env.CF != ''
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        if: env.CF != ''
+        with: { path: models/web, key: webmodel-sensevoice-2024-07-17-ort1.29.0 }
+      - name: 字幕の認識データを作る
+        if: env.CF != ''
+        run: |
+          if [ ! -f models/web/w.bin ]; then
+            N=sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+            curl -fsSL -o /tmp/m.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$N.tar.bz2"
+            tar -xjf /tmp/m.tar.bz2 -C /tmp
+            echo "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51  /tmp/$N/model.int8.onnx" | sha256sum -c
+            pip install onnx==1.24.0 onnxruntime==1.29.0
+            python3 scripts/webmodel.py "/tmp/$N"
+          fi
+      - if: env.CF != ''
+        run: npm ci && node build.mjs pages
+      - if: env.CF != ''
+        run: npx wrangler@4 pages deploy dist/pages --project-name=tsunagi --branch=main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

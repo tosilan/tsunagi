@@ -6,15 +6,18 @@ function open() {
   return (dbp ||= new Promise((res) => {
     const fail = () => { persistent = false; res(null); };
     try {
-      const r = indexedDB.open('tsunagi', 1);
-      r.onupgradeneeded = () => STORES.forEach((s) => r.result.objectStoreNames.contains(s) || r.result.createObjectStore(s));
-      r.onsuccess = () => res(r.result); r.onerror = fail; r.onblocked = fail;
+      // 版を指定せずに開き、足りない置き場があれば版を1つ上げて作る。今あるデータには触れない
+      const go = (v) => { const r = v ? indexedDB.open('tsunagi', v) : indexedDB.open('tsunagi');
+        r.onupgradeneeded = () => STORES.forEach((s) => r.result.objectStoreNames.contains(s) || r.result.createObjectStore(s));
+        r.onsuccess = () => { const d = r.result; if (STORES.every((s) => d.objectStoreNames.contains(s))) { d.onversionchange = () => { d.close(); dbp = null; }; return res(d); } const nv = d.version + 1; d.close(); go(nv); };
+        r.onerror = fail; r.onblocked = fail; };
+      go(0);
     } catch { fail(); }
   }));
 }
 async function tx(store, mode, fn) {
   const db = await open(); if (!db) return undefined;
-  return new Promise((res, rej) => { const t = db.transaction(store, mode), q = fn(t.objectStore(store)); t.oncomplete = () => res(q?.result); t.onerror = t.onabort = () => rej(t.error); });
+  return new Promise((res, rej) => { const t = db.transaction(store, mode, mode === 'readwrite' && (store === 'projects' || store === 'history') ? { durability: 'strict' } : undefined), q = fn(t.objectStore(store)); t.oncomplete = () => res(q?.result); t.onerror = t.onabort = () => rej(t.error); });
 }
 export const db = {
   async get(s, k) { const d = await open(); return d ? tx(s, 'readonly', (o) => o.get(k)) : mem[s].get(k); },

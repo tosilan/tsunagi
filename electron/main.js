@@ -2,7 +2,8 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, protocol, session, powerSaveBlocker, Menu, utilityProcess } = require('electron');
 const fs = require('node:fs'), fsp = fs.promises, path = require('node:path'), { Readable } = require('node:stream');
 const ROOT = path.join(__dirname, '..', 'dist', 'desktop'), DEV = !app.isPackaged;
-if (process.env.TSUNAGI_DATA) app.setPath('userData', process.env.TSUNAGI_DATA);
+// データの置き場所を名前で固定する。アプリ名や版が変わっても、以前のプロジェクトをそのまま読む
+app.setPath('userData', process.env.TSUNAGI_DATA || path.join(app.getPath('appData'), 'つなぎ'));
 if (!app.requestSingleInstanceLock()) app.quit();
 protocol.registerSchemesAsPrivileged([{ scheme: 'tsapp', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }, { scheme: 'tsmedia', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 let win, openQueue = null, blocker = 0;
@@ -19,10 +20,13 @@ async function serve(file, req, extra = {}) {
 }
 const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: tsmedia:; media-src 'self' data: blob: tsmedia:; connect-src 'self' data: blob: tsmedia:; font-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'";
 
+/** 閉じる前・更新を入れる前に、編集中の内容を保存し終えるまで待つ（最大5秒） */
+let fn = 0, quitting = false; app.on('before-quit', () => { quitting = true; }); const waits = new Map(); ipcMain.on('flushed', (_, id) => { waits.get(id)?.(); waits.delete(id); });
+const flush = () => new Promise((r) => { if (!win || win.isDestroyed() || win.webContents.isCrashed()) return r(); const id = ++fn; waits.set(id, r); win.webContents.send('flush', id); setTimeout(() => { waits.delete(id); r(); }, 5000); });
 function create() {
   let b = {}; const bf = path.join(app.getPath('userData'), 'window.json'); try { b = JSON.parse(fs.readFileSync(bf, 'utf8')); } catch {}
   win = new BrowserWindow({ width: b.width || 1440, height: b.height || 900, x: b.x, y: b.y, minWidth: 360, minHeight: 480, show: false, backgroundColor: '#1c1d1f', title: 'つなぎ', icon: path.join(__dirname, 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, spellcheck: false } });
-  if (b.max) win.maximize(); win.once('ready-to-show', () => win.show()); win.on('close', () => { try { fs.writeFileSync(bf, JSON.stringify({ ...win.getNormalBounds(), max: win.isMaximized() })); } catch {} });
+  if (b.max) win.maximize(); win.once('ready-to-show', () => win.show()); let done = false; win.on('close', (e) => { try { fs.writeFileSync(bf, JSON.stringify({ ...win.getNormalBounds(), max: win.isMaximized() })); } catch {} if (done) return; e.preventDefault(); flush().finally(() => { done = true; if (quitting) app.quit(); else win.close(); }); });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; }); win.webContents.on('will-navigate', (e, u) => { if (!u.startsWith('tsapp://app/')) e.preventDefault(); });
   win.webContents.on('render-process-gone', (_, d) => { if (d.reason !== 'clean-exit') { dialog.showMessageBoxSync(win, { type: 'warning', message: '画面が止まったため、読み込み直します。', detail: '編集内容は自動保存されています。' }); win.reload(); } });
   win.loadURL('tsapp://app/index.html' + (process.env.TSUNAGI_DEBUG ? '#debug' : ''));
@@ -54,4 +58,4 @@ const M = require('./model.js'); let asr = null, seq = 0; const wait = new Map()
 on('transcribe', async (pcm, lang) => { const dir = await M.ensure((v) => win?.webContents.send('model-progress', v)); if (!asr) { asr = utilityProcess.fork(path.join(__dirname, 'asr.js'), [dir], { serviceName: 'tsunagi-asr' }); asr.on('message', (m) => { const w = wait.get(m.id); if (!w) return; wait.delete(m.id); m.error ? w[1](Error(m.error)) : w[0](m.result); }); asr.on('exit', () => { asr = null; for (const w of wait.values()) w[1](Error('音声認識が停止しました。もう一度お試しください')); wait.clear(); }); } const id = ++seq; return new Promise((r, j) => { wait.set(id, [r, j]); asr.postMessage({ id, pcm, lang }); }); });
 on('model-info', () => M.info()); on('model-delete', async () => { asr?.kill(); await M.remove(); });
 
-require('./updater.js')(on, () => win);
+require('./updater.js')(on, () => win, flush);

@@ -1,12 +1,12 @@
 // 保存した状態を、タイムラインの上で確かめながら戻す
 import { h, clone } from '../core/util.js';
-import { S, bus, points, commit, select, find, allClips, projDur, place, addToMain, saveNow } from '../core/store.js';
+import { S, bus, points, migrate, commit, select, find, allClips, projDur, place, addToMain, saveNow } from '../core/store.js';
 import { btn, ib, ic, toast } from './widgets.js'; import { pause } from './preview.js'; import { showMain } from './timeline.js';
 let el, L = [], at = -1, head, list, acts, nowTh, warnAt = 0;
 const when = (t) => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), ago = (t) => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'たった今' : m < 60 ? m + '分前' : m < 1440 ? Math.round(m / 60) + '時間前' : Math.round(m / 1440) + '日前'; };
 const show = (p) => { S.proj = p; for (const i of [...S.sel]) if (!find(i)) S.sel.delete(i); if (S.t > projDur()) S.t = projDur(); bus.emit('change', { undo: true }); bus.emit('select', { keepPanel: true }); };
 function peek(i) {
-  pause(); at = i; const o = S.peek?.orig || S.proj; if (i < 0) { if (S.peek) { S.peek = null; show(o); } draw(); return; } const p = { ...clone(o), ...JSON.parse(L[i].data) }; for (const m of o.media) if (!p.media.find((x) => x.id === m.id)) p.media.push(m);
+  pause(); at = i; const o = S.peek?.orig || S.proj; if (i < 0) { if (S.peek) { S.peek = null; show(o); } draw(); return; } const p = { ...clone(o), ...migrate(JSON.parse(L[i].data)) }; for (const m of o.media) if (!p.media.find((x) => x.id === m.id)) p.media.push(m);
   const now = new Set(allClips(o).map((c) => c.id)); S.sel = new Set(); S.peek = { orig: o, lost: new Set(allClips(p).filter((c) => !now.has(c.id)).map((c) => c.id)) }; show(p); draw();
 }
 export const restoring = () => !!el;

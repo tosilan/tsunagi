@@ -9,7 +9,8 @@
     "web": "node build.mjs web",
     "dist:win": "node build.mjs desktop && node scripts/pack.mjs win",
     "dist:mac": "node build.mjs desktop && node scripts/pack.mjs mac",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "pages": "node build.mjs pages"
   },
   "keywords": [],
   "author": "Tsunagi",
