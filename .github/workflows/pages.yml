@@ -36,7 +36,9 @@ jobs:
       - if: env.CF != ''
         run: npm ci && node build.mjs pages
       - if: env.CF != ''
-        run: npx wrangler@4 pages deploy dist/pages --project-name=tsunagi --branch=main
+        run: |
+          npx wrangler@4 pages project create tsunagi --production-branch=main 2>/dev/null || true
+          npx wrangler@4 pages deploy dist/pages --project-name=tsunagi --branch=main
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

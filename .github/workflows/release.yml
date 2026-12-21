@@ -1,13 +1,40 @@
 name: release
+# main に送ると、package.json の version がまだ配信されていなければ、Windows版とMac版を組み立てて公開します。
+# 公開されると、各アプリが自動で取得して更新します（使う人の設定は不要）。
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      go: ${{ steps.v.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" --json isDraft -q '.isDraft' 2>/dev/null | grep -q false; then
+            echo "v$V は配信済みです"; echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "v$V" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "つなぎ v$V" --notes "つなぎ v$V"
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
   build:
+    needs: check
+    if: needs.check.outputs.go == 'true'
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         include:
           - { os: windows-latest, args: '--win --x64' }
@@ -21,9 +48,17 @@ jobs:
       - run: npm i --no-save --force sherpa-onnx-darwin-arm64 sherpa-onnx-darwin-x64
         if: startsWith(matrix.os, 'macos')
       - run: node build.mjs desktop
-      - run: npx electron-builder ${{ matrix.args }} --publish always
+      # 下書きに入れておき、両方そろってから公開する（途中の版をアプリが拾わないように）
+      - run: npx electron-builder ${{ matrix.args }} --publish always -c.publish.releaseType=draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # 署名証明書を持っている場合だけ、リポジトリの Secrets に登録すると使われます
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "v${{ needs.check.outputs.version }}" --repo "$GITHUB_REPOSITORY" --draft=false --latest

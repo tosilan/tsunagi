@@ -7,11 +7,7 @@
 ## 配信と自動アップデート
 配信先は https://github.com/tosilan/tsunagi です。使う人の設定は不要で、最初から有効です。アプリは起動の8秒後と6時間ごとに新しい版を確かめ、裏で自動ダウンロードし、アプリを閉じた時（または通知の「再起動して更新」）に切り替わります。プロジェクトはそのまま引き継がれ、更新の直前の状態が履歴に残ります（設定の「アプリと更新」で止められます）。Mac版はAppleの開発者証明書が無いと無人で置き換えられないため、新しいインストーラーを取得して開くところまで行います。
 
-新しい版を出す手順:
-1. [GitHub CLI](https://cli.github.com) を入れて `gh auth login`
-2. このフォルダで `npm run release`（`npm run release -- minor` で 1.2.0 など）
-
-GitHub が Windows版とMac版を組み立て、Releases に置きます。証明書を持っている場合は、GitHub の Secrets に `CSC_LINK` と `CSC_KEY_PASSWORD` を登録すると署名されます。
+新しい版を出す手順: `package.json` の `version` を上げて main に送るだけです（`npm run release` でも可）。まだ配信していない版なら、GitHub が Windows版とMac版を組み立て、両方そろった時点で Releases に公開します。同じ版を送り直しても二重には配信しません。証明書を持っている場合は、GitHub の Secrets に `CSC_LINK` と `CSC_KEY_PASSWORD` を登録すると署名されます。
 
 ## Web版を Cloudflare Pages に置く
 `npm run pages` で `dist/pages` ができます（先に `models/web` が必要。下の「開発」を参照）。置き方は2通りです。
