@@ -49,8 +49,10 @@ jobs:
         if: startsWith(matrix.os, 'macos')
       - run: node build.mjs desktop
       # 下書きに入れておき、両方そろってから公開する（途中の版をアプリが拾わないように）
-      - run: npx electron-builder ${{ matrix.args }} --publish always -c.publish.releaseType=draft
+      - run: npx electron-builder ${{ matrix.args }} --publish always
+        shell: bash
         env:
+          EP_DRAFT: 'true'
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # 署名証明書を持っている場合だけ、リポジトリの Secrets に登録すると使われます
           CSC_LINK: ${{ secrets.CSC_LINK }}
