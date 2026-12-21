@@ -1,0 +1,31 @@
+# つなぎ — 動画編集アプリ（Windows / Mac）
+
+## 入れ方
+- **Windows**: `Tsunagi-1.1.1-win-x64.exe` をダブルクリック。質問なしで入り、デスクトップに「つなぎ」ができて起動します。初回に「WindowsによってPCが保護されました」と出たら「詳細情報」→「実行」を押します（発行元の証明書を付けていないため）。
+- **Mac**: このフォルダの `Macにインストール.command` を右クリック→「開く」。必要な部品の取得から「アプリケーション」への登録まで自動で進みます。
+
+## 配信と自動アップデート
+配信先は https://github.com/tosilan/tsunagi です。アプリは起動時と6時間ごとに新しい版を確かめ、裏で取得して、次の起動で切り替わります（設定の「アプリと更新」で止められます）。Mac版はAppleの開発者証明書が無いと無人で置き換えられないため、新しいインストーラーを取得して開くところまで行います。
+
+新しい版を出す手順:
+1. [GitHub CLI](https://cli.github.com) を入れて `gh auth login`
+2. このフォルダで `npm run release`（`npm run release -- minor` で 1.2.0 など）
+
+GitHub が Windows版とMac版を組み立て、Releases に置きます。証明書を持っている場合は、GitHub の Secrets に `CSC_LINK` と `CSC_KEY_PASSWORD` を登録すると署名されます。
+
+## 開発
+`npm ci` → `npm start`。Web版は `npm run web`（`dist/web`）。Web版の自動字幕を組み込むには、先に `python3 scripts/webmodel.py <SenseVoice int8のフォルダ>` で `models/web` を作ります。
+
+全データの書き出し（`.tsunagi`）と共有ファイルは中身が普通のZIPなので、名前を `.zip` に変えれば素材をそのまま取り出せます。
+
+| 場所 | 内容 |
+|---|---|
+| `src/core` | プロジェクト、保存、キーフレーム、素材、書き出し、共有ファイル |
+| `src/render` | WebGL2合成、エフェクト、切り替え、色、文字とテロップ |
+| `src/audio` | 再生、速度変更、ノイズ除去、無音・拍の検出、内蔵音源 |
+| `src/ai` | 字幕、追跡、手ブレ補正、人物の切り抜き |
+| `src/ui` | 画面、タイムライン、設定 |
+| `electron` | デスクトップ版、音声認識、アップデート |
+
+## 権利
+アプリのコード、エフェクト、切り替え、テロップの設定、効果音、BGMは、このアプリのために書いたものです。使っているライブラリ: Mediabunny (MPL-2.0)、MediaPipe Selfie Segmentation (Apache-2.0)、sherpa-onnx (Apache-2.0)、Electron (MIT)、ONNX Runtime Web (MIT)、Lucide (ISC)、Google Fonts 各書体（110書体、SIL OFL 1.1 / Apache 2.0。どれも商用利用可）。自動字幕の認識データ SenseVoice は FunASR Model License で、デスクトップ版は初回利用時に公式の配布元から取得し、Web版はページと一緒に配信して端末内に保存します。

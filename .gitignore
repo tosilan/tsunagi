@@ -1,0 +1,8 @@
+node_modules/
+dist/
+release/
+.node/
+src/ui/icons.gen.js
+*.tgz
+.DS_Store
+models/

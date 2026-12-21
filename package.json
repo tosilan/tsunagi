@@ -1,0 +1,260 @@
+{
+  "name": "tsunagi-editor",
+  "version": "1.1.1",
+  "description": "日本語の動画編集アプリ",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "node build.mjs desktop && electron .",
+    "build": "node build.mjs desktop",
+    "web": "node build.mjs web",
+    "dist:win": "node build.mjs desktop && node scripts/pack.mjs win",
+    "dist:mac": "node build.mjs desktop && node scripts/pack.mjs mac",
+    "release": "node scripts/release.mjs"
+  },
+  "keywords": [],
+  "author": "Tsunagi",
+  "license": "MIT",
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "sherpa-onnx-node": "^2.0.4",
+    "tar-stream": "^3.3.0",
+    "unbzip2-stream": "^1.4.3"
+  },
+  "devDependencies": {
+    "@fontsource/abril-fatface": "^5.3.1",
+    "@fontsource/alfa-slab-one": "^5.3.1",
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/aoboshi-one": "^5.3.1",
+    "@fontsource/archivo-black": "^5.3.1",
+    "@fontsource/audiowide": "^5.3.1",
+    "@fontsource/baloo-2": "^5.3.1",
+    "@fontsource/bangers": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/bebas-neue": "^5.3.1",
+    "@fontsource/biz-udpgothic": "^5.3.1",
+    "@fontsource/biz-udpmincho": "^5.3.1",
+    "@fontsource/black-ops-one": "^5.3.1",
+    "@fontsource/bodoni-moda": "^5.3.1",
+    "@fontsource/bungee": "^5.3.1",
+    "@fontsource/bungee-shade": "^5.3.1",
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/cherry-bomb-one": "^5.3.1",
+    "@fontsource/chokokutai": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/courier-prime": "^5.3.1",
+    "@fontsource/creepster": "^5.3.1",
+    "@fontsource/dancing-script": "^5.3.1",
+    "@fontsource/darumadrop-one": "^5.3.1",
+    "@fontsource/dela-gothic-one": "^5.3.1",
+    "@fontsource/dm-serif-display": "^5.3.1",
+    "@fontsource/dotgothic16": "^5.3.2",
+    "@fontsource/faster-one": "^5.3.1",
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/great-vibes": "^5.3.1",
+    "@fontsource/hachi-maru-pop": "^5.3.1",
+    "@fontsource/hina-mincho": "^5.3.1",
+    "@fontsource/ibm-plex-sans-jp": "^5.3.2",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/kaisei-decol": "^5.3.2",
+    "@fontsource/kaisei-harunoumi": "^5.3.2",
+    "@fontsource/kaisei-opti": "^5.3.2",
+    "@fontsource/kaisei-tokumin": "^5.3.2",
+    "@fontsource/kalam": "^5.3.1",
+    "@fontsource/kiwi-maru": "^5.3.2",
+    "@fontsource/klee-one": "^5.3.2",
+    "@fontsource/kosugi": "^5.3.1",
+    "@fontsource/kosugi-maru": "^5.3.1",
+    "@fontsource/lato": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
+    "@fontsource/line-seed-jp": "^5.3.3",
+    "@fontsource/lobster": "^5.3.1",
+    "@fontsource/luckiest-guy": "^5.3.1",
+    "@fontsource/m-plus-1p": "^5.3.1",
+    "@fontsource/m-plus-rounded-1c": "^5.3.1",
+    "@fontsource/mochiy-pop-one": "^5.3.1",
+    "@fontsource/monomaniac-one": "^5.3.1",
+    "@fontsource/monoton": "^5.3.1",
+    "@fontsource/montserrat": "^5.3.1",
+    "@fontsource/murecho": "^5.3.2",
+    "@fontsource/new-tegomin": "^5.3.1",
+    "@fontsource/noto-sans-jp": "^5.3.2",
+    "@fontsource/noto-serif-jp": "^5.3.2",
+    "@fontsource/orbitron": "^5.3.1",
+    "@fontsource/oswald": "^5.3.1",
+    "@fontsource/pacifico": "^5.3.1",
+    "@fontsource/palette-mosaic": "^5.3.1",
+    "@fontsource/passion-one": "^5.3.1",
+    "@fontsource/permanent-marker": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
+    "@fontsource/potta-one": "^5.3.1",
+    "@fontsource/press-start-2p": "^5.3.1",
+    "@fontsource/raleway": "^5.3.1",
+    "@fontsource/rampart-one": "^5.3.2",
+    "@fontsource/reggae-one": "^5.3.2",
+    "@fontsource/righteous": "^5.3.1",
+    "@fontsource/roboto": "^5.3.1",
+    "@fontsource/rocknroll-one": "^5.3.2",
+    "@fontsource/rubik-glitch": "^5.3.1",
+    "@fontsource/rubik-mono-one": "^5.3.1",
+    "@fontsource/russo-one": "^5.3.1",
+    "@fontsource/saira-extra-condensed": "^5.3.1",
+    "@fontsource/satisfy": "^5.3.1",
+    "@fontsource/sawarabi-gothic": "^5.3.2",
+    "@fontsource/sawarabi-mincho": "^5.3.1",
+    "@fontsource/shadows-into-light": "^5.3.1",
+    "@fontsource/shippori-antique": "^5.3.1",
+    "@fontsource/shippori-mincho": "^5.3.1",
+    "@fontsource/slackside-one": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "@fontsource/special-elite": "^5.3.1",
+    "@fontsource/staatliches": "^5.3.1",
+    "@fontsource/stick": "^5.3.2",
+    "@fontsource/syne": "^5.3.1",
+    "@fontsource/teko": "^5.3.1",
+    "@fontsource/titan-one": "^5.3.1",
+    "@fontsource/train-one": "^5.3.2",
+    "@fontsource/tsukimi-rounded": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
+    "@fontsource/wdxl-lubrifont-jp-n": "^5.3.2",
+    "@fontsource/yomogi": "^5.3.2",
+    "@fontsource/yuji-boku": "^5.3.2",
+    "@fontsource/yuji-mai": "^5.3.2",
+    "@fontsource/yuji-syuku": "^5.3.2",
+    "@fontsource/yusei-magic": "^5.3.1",
+    "@fontsource/zen-antique": "^5.3.2",
+    "@fontsource/zen-antique-soft": "^5.3.2",
+    "@fontsource/zen-dots": "^5.3.1",
+    "@fontsource/zen-kaku-gothic-new": "^5.3.2",
+    "@fontsource/zen-kurenaido": "^5.3.2",
+    "@fontsource/zen-maru-gothic": "^5.3.2",
+    "@fontsource/zen-old-mincho": "^5.3.2",
+    "@fontsource/zen-tokyo-zoo": "^5.3.1",
+    "@mediabunny/aac-encoder": "^1.66.8",
+    "@mediapipe/selfie_segmentation": "^0.1.1675465747",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "lucide-static": "^1.94.0",
+    "mediabunny": "^1.66.8",
+    "onnxruntime-web": "^1.31.1"
+  },
+  "productName": "つなぎ",
+  "type": "commonjs",
+  "private": true,
+  "build": {
+    "appId": "app.tsunagi.editor",
+    "productName": "Tsunagi",
+    "copyright": "",
+    "files": [
+      "dist/desktop/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "**/node_modules/sherpa-onnx-*/**"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "artifactName": "Tsunagi-${version}-${os}-${arch}.${ext}",
+    "fileAssociations": [
+      {
+        "ext": "tsunagi",
+        "name": "つなぎプロジェクト",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "files": [
+        "dist/desktop/**/*",
+        "electron/**/*",
+        "package.json",
+        "!node_modules/sherpa-onnx-darwin-*/**",
+        "!node_modules/sherpa-onnx-linux-*/**"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "shortcutName": "つなぎ",
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg"
+        },
+        {
+          "target": "zip"
+        }
+      ],
+      "category": "public.app-category.video",
+      "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "アフレコの録音に使います",
+        "CFBundleDisplayName": "つなぎ"
+      },
+      "files": [
+        "dist/desktop/**/*",
+        "electron/**/*",
+        "package.json",
+        "!node_modules/sherpa-onnx-win-*/**",
+        "!node_modules/sherpa-onnx-linux-*/**"
+      ]
+    },
+    "dmg": {
+      "title": "つなぎ"
+    },
+    "electronLanguages": [
+      "ja",
+      "en-US",
+      "en"
+    ],
+    "compression": "maximum",
+    "linux": {
+      "files": [
+        "dist/desktop/**/*",
+        "electron/**/*",
+        "package.json",
+        "!node_modules/sherpa-onnx-win-*/**",
+        "!node_modules/sherpa-onnx-darwin-*/**"
+      ],
+      "target": [
+        "dir"
+      ]
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "tosilan",
+      "repo": "tsunagi",
+      "releaseType": "release"
+    }
+  },
+  "optionalDependencies": {
+    "sherpa-onnx-darwin-arm64": "^2.0.4",
+    "sherpa-onnx-darwin-x64": "^2.0.4",
+    "sherpa-onnx-win-x64": "^2.0.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tosilan/tsunagi.git"
+  }
+}
