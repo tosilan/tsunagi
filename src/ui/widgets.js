@@ -68,3 +68,12 @@ export function graph({ w = 300, ht = 180, pts, curve, onmove, onend, onadd, ond
   cv.onpointerdown = (e) => { act = near(e); if (act < 0 && onadd) { const [x, y] = at(e); act = onadd(clamp(x, 0, 1), clamp(y, 0, 1)) ?? -1; } if (act >= 0) cv.setPointerCapture(e.pointerId); draw(); }; cv.onpointermove = (e) => { if (act < 0 || !cv.hasPointerCapture(e.pointerId)) return; const [x, y] = at(e); onmove(act, x, y); draw(); }; cv.onpointerup = cv.onpointercancel = () => { if (act >= 0) onend?.(); draw(); }; cv.ondblclick = (e) => { const i = near(e); if (i >= 0) { ondel?.(i); act = -1; draw(); } }; new ResizeObserver(draw).observe(cv); cv.draw = draw; return cv;
 }
 export const pick = (accept, multiple = true) => new Promise((r) => { const i = h('input', { type: 'file', accept, multiple, style: { display: 'none' } }); i.onchange = () => { r([...i.files]); i.remove(); }; i.oncancel = () => { r([]); i.remove(); }; document.body.append(i); i.click(); });
+
+// ---- スマホの文字入力: タップの瞬間にキーボードを開いておき（iPhone は後から開けないため）、入力欄はキーボードのすぐ上に出す
+const coarse = () => matchMedia('(pointer: coarse)').matches; let kbp;
+let want = 0; /** 直前に「打ちたい」操作があったか（スマホで勝手にキーボードを開かないため） */ export const wantKb = () => !coarse() || performance.now() - want < 2000;
+export function primeKb() { want = performance.now(); if (!coarse()) return; kbp ||= document.body.appendChild(Object.assign(document.createElement('input'), { type: 'text', tabIndex: -1, ariaHidden: 'true', style: 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0' })); try { kbp.focus({ preventScroll: true }); } catch {} }
+export function typing(ta) { if (!coarse()) return; const vv = window.visualViewport, fit = () => { const kb = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0; document.documentElement.style.setProperty('--kb', kb + 'px'); if (document.body.classList.contains('typing')) window.scrollTo(0, 0); }, grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 132) + 'px'; };
+  ta.addEventListener('focus', () => { ta.dataset.rows ||= ta.rows; ta.rows = 1; document.body.classList.add('typing'); fit(); grow(); vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit); });
+  ta.addEventListener('blur', () => { document.body.classList.remove('typing'); ta.style.height = ''; ta.rows = +ta.dataset.rows || 3; vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit); document.documentElement.style.setProperty('--kb', '0px'); });
+  ta.addEventListener('input', grow); }
