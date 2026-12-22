@@ -23,7 +23,8 @@ export const SCHEMA = 2;
 export function migrate(src) {
   const p = { ...newProject(), ...src }, d = newProject(); for (const k of ['bg', 'master']) p[k] = { ...d[k], ...(src[k] || {}) }; for (const k of ['media', 'marks']) if (!Array.isArray(p[k])) p[k] = [];
   if (!Array.isArray(p.tracks)) p.tracks = []; if (!p.tracks.some((t) => t.type === 'main')) p.tracks.unshift({ id: 'main', type: 'main', clips: [] });
-  for (const t of p.tracks) { if (!Array.isArray(t.clips)) t.clips = []; t.clips = t.clips.filter((c) => c && c.type && Number.isFinite(+c.start) && +c.dur > 0).map((c) => { const b = newClip(c.type); for (const k of Object.keys(b)) if (k !== 'id' && c[k] === undefined) c[k] = b[k]; if (!c.id) c.id = b.id; if (c.text && typeof c.text === 'object') c.text = { ...clone(TEXT0), ...c.text }; return c; }); }
+  for (const t of p.tracks) { if (!Array.isArray(t.clips)) t.clips = []; t.clips = t.clips.filter((c) => c && typeof c === 'object' && c.type).map((c) => { if (!Number.isFinite(+c.start) || +c.start < 0) c.start = 0; if (!(+c.dur > 0) || !Number.isFinite(+c.dur)) c.dur = 3; // 壊れた数値は直して残す（消さない）
+  const b = newClip(c.type); for (const k of Object.keys(b)) if (k !== 'id' && c[k] === undefined) c[k] = b[k]; if (!c.id) c.id = b.id; if (c.text && typeof c.text === 'object') c.text = { ...clone(TEXT0), ...c.text }; return c; }); }
   p.v = SCHEMA; return p;
 }
 export const newClip = (type, o = {}) => ({
@@ -105,26 +106,54 @@ function restore(from, to) { if (!from.length || peeking() || !S.proj) return; t
 export const doUndo = () => restore(undo, redo), doRedo = () => restore(redo, undo);
 
 // ---- 保存
-export const saveNow = async (reason) => {
-  saver?.cancel?.(); const p = S.proj; if (!p || S.peek || S.draft) return;
-  bus.emit('saving', true);
+// データを守るための決まり:
+// - 保存は一つずつ順番に行う（重なって古い内容が後から書かれないように）
+// - 縮小画像が作れなくても、本体の保存は必ず行う
+// - 別のタブ・画面が、こちらで開いた後に同じプロジェクトを保存していたら、上書きせずに「別の画面の編集」として複製して残す
+// - 失敗したら知らせて、少し待ってやり直す
+export const TAB = uid() + uid(); let chain = Promise.resolve(), retry, bc;
+try { bc = new BroadcastChannel('tsunagi'); } catch {}
+const tell = (m) => { try { bc?.postMessage({ ...m, tab: TAB }); } catch {} };
+async function doSave(reason) {
+  const p = S.proj; if (!p || S.peek || S.draft) return;
+  bus.emit('saving', true); clearTimeout(retry);
   try {
-    const data = JSON.stringify(p), thumb = S.thumbFn?.();
-    await db.set('projects', p.id, { id: p.id, name: p.name, updated: p.updated, dur: projDur(p), w: p.w, h: p.h, thumb, data });
+    let thumb; try { thumb = S.thumbFn?.(); } catch {} // 縮小画像は無くても保存する（画面が裏に回った直後など）
+    const old = await db.get('projects', p.id);
+    if (old && old.tab && old.tab !== TAB && (old.saved || 0) > (S.openedAt || 0)) { // 別の画面が後から保存していた
+      const cp = { ...JSON.parse(JSON.stringify(p)), id: uid() + uid(), name: p.name + '（別の画面での編集）', updated: Date.now() }; S.proj = cp; S.openedAt = Date.now();
+      bus.emit('toast', '同じプロジェクトが別の画面でも編集されていたため、こちらの内容を「' + cp.name + '」として別に保存しました'); bus.emit('change', {});
+      return doSave(reason);
+    }
+    if (!thumb) thumb = old?.thumb;
+    const data = JSON.stringify(p), saved = Date.now(), rec = { id: p.id, name: p.name, updated: p.updated, dur: projDur(p), w: p.w, h: p.h, thumb, data, tab: TAB, saved };
+    await db.set('projects', p.id, rec);
+    const chk = await db.get('projects', p.id); if (!chk || chk.data.length !== data.length) throw Error('保存した内容を確かめられませんでした');
     const hk = p.id + '/' + (reason === 'アップデート前' ? 'u' : reason ? 'm' : 'a') + Math.floor(Date.now() / (reason ? 1 : 120000));
     await db.set('history', hk, { pid: p.id, at: Date.now(), reason: reason || '自動', thumb, n: allClips(p).length, dur: projDur(p), data });
     const ks = (await db.keys('history')).filter((k) => k.startsWith(p.id + '/a')).sort(); while (ks.length > 40) await db.del('history', ks.shift()); const us = (await db.keys('history')).filter((k) => k.startsWith(p.id + '/u')).sort(); while (us.length > 3) await db.del('history', us.shift());
-    bus.emit('saving', false);
-  } catch (e) { console.error(e); bus.emit('saveError', e); }
-};
+    S.dirty = false; S.saveFail = 0; try { if (JSON.parse(localStorage.getItem(RESCUE) || 'null')?.pid === p.id) localStorage.removeItem(RESCUE); } catch {} tell({ t: 'saved', pid: p.id, saved }); bus.emit('saving', false);
+  } catch (e) { console.error(e); S.saveFail = (S.saveFail || 0) + 1; bus.emit('saveError', e); if (S.proj === p && S.saveFail < 6) retry = setTimeout(() => saveNow(), 4000); }
+}
+// 画面を閉じる・裏に回す瞬間は、保存が終わる前にページが止められることがある。そこで、まだ保存していない編集をその場で（同期的に）控えておき、次に開いた時に戻す
+const RESCUE = 'tsunagi-rescue';
+export function rescueNow() { const p = S.proj; if (!p || !S.dirty || S.peek || S.draft) return; try { localStorage.setItem(RESCUE, JSON.stringify({ pid: p.id, at: Date.now(), tab: TAB, data: JSON.stringify(p) })); } catch {} }
+/** 前回の控えが保存済みの内容より新しければ戻す。戻した時はプロジェクト名を返す */
+export async function recoverRescue() { let r; try { r = JSON.parse(localStorage.getItem(RESCUE) || 'null'); } catch {} if (!r?.pid || !r.data) return null; try { const old = await db.get('projects', r.pid); if (old && (old.saved || old.updated || 0) >= r.at) { localStorage.removeItem(RESCUE); return null; } const p = migrate(JSON.parse(r.data)); await db.set('projects', p.id, { ...(old || {}), id: p.id, name: p.name, updated: p.updated, dur: projDur(p), w: p.w, h: p.h, thumb: old?.thumb, data: JSON.stringify(p), tab: r.tab, saved: r.at }); localStorage.removeItem(RESCUE); return p.name; } catch { return null; } }
+export const saveNow = (reason) => { saver?.cancel?.(); const r = chain.then(() => doSave(reason)); chain = r.catch(() => {}); return r; };
+// 別のタブ・画面からの知らせ: 同じプロジェクトを開いたら、こちらの最新を先に保存する。向こうが保存したら、こちらが手つかずなら読み直す
+bc && (bc.onmessage = async (e) => { const m = e.data || {}; if (m.tab === TAB || !S.proj || m.pid !== S.proj.id) return;
+  if (m.t === 'open' && S.dirty) await saveNow();
+  if (m.t === 'saved' && !S.dirty && !undo.length && !S.peek && !live0) { const r = await db.get('projects', m.pid); if (r && S.proj?.id === m.pid) { try { const sel = S.sel, t = S.t; S.proj = migrate(JSON.parse(r.data)); S.openedAt = Date.now(); S.sel = new Set([...sel].filter((i) => find(i))); S.t = t; bus.emit('change', {}); bus.emit('select', { keepPanel: true }); } catch {} } }
+  else if (m.t === 'saved') bus.emit('toast', 'このプロジェクトは別の画面でも編集されています。同時に編集すると、片方は別のプロジェクトとして保存されます'); });
 let saver = debounce(() => saveNow(), 1200);
-export const save = () => { bus.emit('dirty'); saver(); };
+export const save = () => { S.dirty = true; bus.emit('dirty'); saver(); };
 export function setAutosave(ms) { saver.cancel(); saver = debounce(() => saveNow(), ms); }
 /** 保存してある状態の一覧（新しい順） */
 export async function points(pid = S.proj.id) { const r = []; for (const k of (await db.keys('history')).filter((k) => String(k).startsWith(pid + '/'))) { const v = await db.get('history', k); if (v) r.push({ ...v, k }); } return r.sort((a, b) => b.at - a.at); }
 /** 編集中のプロジェクトを閉じる（ホームでの削除・名前変更が、閉じたはずの古い内容で上書きされないように） */
 export function closeProject() { saver?.cancel?.(); S.proj = null; S.peek = null; S.sel = new Set(); S.t = 0; undo = []; redo = []; live0 = null; bus.emit('select', {}); }
-export function openProject(p) { S.peek = null; S.draft = false; S.proj = p; S.sel = new Set(); S.t = 0; undo = []; redo = []; live0 = null; bus.emit('open'); bus.emit('change', {}); bus.emit('select', {}); }
+export function openProject(p) { S.peek = null; S.draft = false; S.dirty = false; S.openedAt = Date.now(); S.proj = p; tell({ t: 'open', pid: p.id }); S.sel = new Set(); S.t = 0; undo = []; redo = []; live0 = null; bus.emit('open'); bus.emit('change', {}); bus.emit('select', {}); }
 
 // ---- 段（レーン）
 export function place(p, c, type = LANE[c.type]) {

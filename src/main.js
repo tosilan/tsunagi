@@ -1,6 +1,6 @@
 import './polyfill.js';
 import { h, fmt, clamp, fmtSize } from './core/util.js';
-import { S, bus, cur, find, select, projDur, saveNow, canUndo, canRedo, doUndo, doRedo, commit, setAutosave, removeClips, duplicate, clearSel, migrate } from './core/store.js';
+import { S, bus, cur, find, select, projDur, saveNow, rescueNow, recoverRescue, canUndo, canRedo, doUndo, doRedo, commit, setAutosave, removeClips, duplicate, clearSel, migrate } from './core/store.js';
 import { TS } from './core/media.js';
 import { ic, btn, ib, toast, refresh, upd, menu, prompt2, pick, dialog } from './ui/widgets.js';
 import { cfg, applyCfg, setCfg, saveCfg } from './ui/config.js';
@@ -60,9 +60,13 @@ async function afterUpdate() {
   for (const r of await db.all('projects')) { try { const p = migrate(JSON.parse(r.data)), k = `${p.id}/u${Date.now()}`; await db.set('history', k, { pid: p.id, at: Date.now(), reason: 'アップデート前', thumb: r.thumb, n: p.tracks.reduce((a, t) => a + t.clips.length, 0), dur: r.dur, data: r.data }); n++; } catch {} }
   toast(`バージョン ${v} になりました。${n ? `プロジェクト${n}件はそのまま使えます` : ''}`);
 }
-addEventListener('visibilitychange', () => { if (document.hidden && S.proj) saveNow(); }); addEventListener('pagehide', () => S.proj && saveNow());
+addEventListener('visibilitychange', () => { if (document.hidden && S.proj) { rescueNow(); saveNow(); } }); addEventListener('pagehide', () => { if (S.proj) { rescueNow(); saveNow(); } }); addEventListener('freeze', () => { if (S.proj) { rescueNow(); saveNow(); } });
+// 最初に触れた時に、保存データを消されにくくするよう頼む（ブラウザ版）
+if (WEB) addEventListener('pointerdown', () => db.persist(), { once: true, capture: true });
+// 保存できない時は、画面の上に目立つ帯で知らせ続ける
+bus.on('saveError', (e) => { if (document.querySelector('.savebar')) return; const b = h('div.savebar', { role: 'alert' }, ic('triangle-alert', 18), h('span', '編集内容を保存できていません。空き容量を確かめてください。念のため「共有ファイルに書き出す」で控えを取れます。'), btn('もう一度保存', 'refresh-cw', async () => { await saveNow(); if (!S.saveFail) b.remove(); }, 'sm')); document.body.append(b); }); bus.on('saving', (v) => { if (!v && !S.saveFail) document.querySelector('.savebar')?.remove(); });
 
-build(); applyCfg(); setAutosave(cfg.autosave * 1000); setOnFont(() => { bus.emit('frame'); }); try { initPreview($('stage')); initTimeline($('tl')); } catch (e) { window.__bootErr?.(e); throw e; } initKeys(); initDownloads(); loadFonts(); home().then(() => { window.__booted = true; return afterUpdate(); }, (e) => window.__bootErr?.(e));
+build(); applyCfg(); setAutosave(cfg.autosave * 1000); setOnFont(() => { bus.emit('frame'); }); try { initPreview($('stage')); initTimeline($('tl')); } catch (e) { window.__bootErr?.(e); throw e; } initKeys(); initDownloads(); loadFonts(); recoverRescue().then((n) => home().then(() => { window.__booted = true; if (n) toast(`「${n}」の、前回保存しきれなかった編集を戻しました`); return afterUpdate(); }), (e) => window.__bootErr?.(e));
 TS?.onFlush?.(() => (S.proj && document.body.dataset.view === 'edit' ? saveNow() : null));
 if (TS) { TS.autoUpdate?.(cfg.updates !== false); bus.on('cfg', () => TS.autoUpdate?.(cfg.updates !== false)); TS.onUpdate?.((m) => { if (m.ready) toast(`新しいバージョン ${m.version} の準備ができました`, ['再起動して更新', async () => { await saveNow(); TS.installUpdate(); }]); else if (m.msg) toast(m.msg); }); TS.onOpenFile?.(async (p) => { const r = await fetch(TS.mediaUrl(p)); importProject(await r.blob()); }); TS.autoUpdate?.(cfg.updates); bus.on('cfg', () => TS.autoUpdate?.(cfg.updates)); }
 import * as THUMB from './ui/thumbs.js'; import * as LIB from './core/library.js'; import { drawText } from './render/text.js'; import { FX, TR, FXM, TRM } from './render/fxdefs.js'; import { LOOKS, ANIM_IN, ANIM_LOOP } from './render/looks.js'; import { TEMPLATES, T_IN, T_LOOP, mkText } from './render/text.js'; import * as STORE from './core/store.js'; import * as TIME from './core/time.js'; import * as MEDIA from './core/media.js'; import * as SHARE from './core/share.js'; import * as EXP from './core/exporter.js'; import * as CAP from './ai/captions.js'; import { db } from './core/db.js';

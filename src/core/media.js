@@ -24,6 +24,10 @@ async function probeEl(url, tag) {
   if (e.duration === Infinity) { e.currentTime = 1e7; await tmo(new Promise((r) => (e.ondurationchange = () => e.duration < Infinity && r())), 8000); }
   return { dur: e.duration, w: e.videoWidth || 0, h: e.videoHeight || 0 };
 }
+// iPhone・Mac の Safari は、選んだファイルをそのまま保存すると「元のファイルへの参照」だけが残り、後で読めなくなることがある。
+// そのため Safari では中身を写し取ってから保存する（大きすぎる物はそのまま）
+const SAFARI = typeof navigator !== 'undefined' && /^((?!chrome|chromium|crios|fxios|android|edg).)*safari/i.test(navigator.userAgent);
+export async function storable(b, force) { if (!SAFARI || !(b instanceof File || force) || b.size > 600e6) return b; const parts = [], N = 16 << 20; for (let o = 0; o < b.size; o += N) parts.push(await b.slice(o, o + N).arrayBuffer()); return new Blob(parts, { type: b.type }); }
 export async function addBlob(blob, o = {}) {
   const proj = S.proj; if (!proj) throw Error('プロジェクトが開いていません');
   const name = o.name || blob.name || '素材', m = { id: uid(), name, size: blob.size, added: Date.now(), ...(o.meta || {}) };
@@ -43,7 +47,7 @@ export async function addBlob(blob, o = {}) {
     if (!ok) { const isA = mime.startsWith('audio/') || AUD.test(name); const i = await probeEl(url, isA ? 'audio' : 'video'); Object.assign(m, { kind: i.w ? 'video' : 'audio', ...i, hasAudio: true, fps: 30, wc: false }); }
     if (!m.dur || !isFinite(m.dur)) throw Error(name + ' の長さを読み取れませんでした');
   }
-  if (!p) { try { await db.set('blobs', m.id, blob); } catch (e) { bus.emit('toast', '保存領域が足りないため、この素材は次回開いた時に復元できません'); } }
+  if (!p) { try { await db.set('blobs', m.id, await storable(blob)); const chk = await db.get('blobs', m.id); if (!chk || chk.size !== blob.size) throw Error('size'); } catch (e) { m.unsaved = 1; bus.emit('toast', `「${name}」を端末に保存できませんでした（空き容量が足りない可能性があります）。プロジェクトを閉じると、この素材は使えなくなります`); } }
   if (!o.detached) if (S.proj !== proj) throw Error('プロジェクトを閉じたため、追加を中止しました'); proj.media.push(m); return m;
 }
 

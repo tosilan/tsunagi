@@ -1,3 +1,4 @@
+import { storable } from './media.js';
 // サウンドライブラリ: 素材サイトから集めた音を、全プロジェクトで使い回す。出どころを記録してクレジットを作る
 import { db } from './db.js'; import { uid } from './util.js'; import { bus } from './store.js';
 export const SITES = [
@@ -15,7 +16,7 @@ const durOf = (b) => new Promise((r) => { const a = new Audio(), u = URL.createO
 /** 音を取り込む。20秒より短い物は効果音、長い物はBGMとして分ける */
 export async function addToLib(files, { site, author = '' }, onp) {
   await lib(); const out = [], bad = [];
-  for (let i = 0; i < files.length; i++) { const f = files[i]; onp?.(i / files.length, f.name); if (!/^(audio|video)\//.test(f.type) && !/\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm|mp4)$/i.test(f.name)) { bad.push(f.name); continue; } const d = await durOf(f); if (d < 0) { bad.push(f.name); continue; } const id = 'L' + uid() + uid(); await db.set('blobs', key(id), f); const it = { id, name: f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim() || f.name, file: f.name, kind: d && d < 20 ? 'se' : 'bgm', site, author: author.trim(), dur: d, added: Date.now() }; L.unshift(it); out.push(it); }
+  for (let i = 0; i < files.length; i++) { const f = files[i]; onp?.(i / files.length, f.name); if (!/^(audio|video)\//.test(f.type) && !/\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm|mp4)$/i.test(f.name)) { bad.push(f.name); continue; } const d = await durOf(f); if (d < 0) { bad.push(f.name); continue; } const id = 'L' + uid() + uid(); await db.set('blobs', key(id), await storable(f)); const it = { id, name: f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim() || f.name, file: f.name, kind: d && d < 20 ? 'se' : 'bgm', site, author: author.trim(), dur: d, added: Date.now() }; L.unshift(it); out.push(it); }
   await save(); return { out, bad };
 }
 export const libBlob = async (it) => { const b = await db.get('blobs', key(it.id)); if (!b) throw Error('音が見つかりません: ' + it.name); return b; };
@@ -24,7 +25,7 @@ export async function delLib(ids) { await lib(); const s = new Set([].concat(ids
 export const libKeyPrefix = 'lib/';
 /** 全データの書き出し用 */
 export async function libFiles() { await lib(); const r = []; for (const it of L) { const b = await db.get('blobs', key(it.id)); if (b) r.push([it, b]); } return r; }
-export async function libRestore(items, get) { await lib(); const have = new Set(L.map((x) => x.id)); let n = 0; for (const it of items) { if (have.has(it.id)) continue; const b = await get(it); if (!b) continue; await db.set('blobs', key(it.id), b); L.push(it); n++; } if (n) await save(); return n; }
+export async function libRestore(items, get) { await lib(); const have = new Set(L.map((x) => x.id)); let n = 0; for (const it of items) { if (have.has(it.id)) continue; const b = await get(it); if (!b) continue; await db.set('blobs', key(it.id), await storable(b, true)); L.push(it); n++; } if (n) await save(); return n; }
 /** そのプロジェクトで使っている素材サイトの音から、クレジット表記の文を作る */
 export function credits(p) {
   const used = new Set(p.tracks.flatMap((t) => t.clips.map((c) => c.mid))), by = new Map();
