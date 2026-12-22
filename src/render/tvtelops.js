@@ -3,7 +3,7 @@
 // 方針: 帯は平らな単色、つやや派手なグラデーションは使わない。色違いの量産はせず、用途ごとに一つずつ。見本の文は実際の番組で使う言い回しに。
 const F = (c) => ({ t: 'solid', c }), V = (a, b) => ({ t: 'grad', ang: 90, stops: [{ p: 0, c: a }, { p: 1, c: b }] }), K = (w, c, o = {}) => ({ w, op: 1, soft: 0, fill: F(c), ...o });
 const i = (id, d = 0.4) => ({ id, d }), lo = (id, k = 1, x) => ({ id, k, ...x });
-export const TV_CATS = ['ニュース', 'バラエティ番組', '情報・ワイドショー', 'スポーツ', 'ドキュメンタリー', '音楽番組', 'ドラマ・映画', '番組パーツ', '文字エフェクト'];
+export const TV_CATS = ['ニュース', 'バラエティ番組', '情報・ワイドショー', 'スポーツ', 'ドキュメンタリー', '音楽番組', 'ドラマ・映画', '番組パーツ', '文字エフェクト', '冒険バラエティ風'];
 let n = 0; const T = (cat, name, o, clip) => ({ id: 'tv' + ++n, name, cat, o: { font: 'Noto Sans JP', weight: 900, ...o }, ...(clip ? { clip } : {}), tv: 1 });
 // 置き場所と、帯ごとの出入り
 const LOW = (x = -0.08, y = 0.34) => ({ x, y, anim: { in: i('wipeR', 0.35), out: i('fade', 0.25) } }), TL = { x: -0.25, y: -0.39, anim: { in: i('fade', 0.3), out: i('fade', 0.25) } }, TR = { x: 0.3, y: -0.4, anim: { in: i('fade', 0.3), out: i('fade', 0.25) } }, BOT = { y: 0.36 }, MID = (y = 0) => ({ y, anim: { in: i('pop', 0.25), out: i('fade', 0.2) } });
@@ -166,3 +166,25 @@ const FX = [
   ['ポップな影', { font: 'Lilita One', weight: 400, fill: F('#ffffff'), strokes: [K(0.04, '#222222')], echo: { n: 1, dx: 0.06, dy: 0.06, c: '#222222', op: 1 } }],
 ];
 FX.forEach(([nm, o]) => add(8, nm, { s: LATIN.test(o.font) ? 'HELLO' : 'こんにちは', size: 120, ...o }));
+
+// ===== 冒険バラエティ風（海外ロケの体当たり番組でよく見る、丸くて太い文字＋色の縁＋白い外縁＋影）
+const R = 'M PLUS Rounded 1c', POP = (x = 0, y = 0.3) => ({ x, y, anim: { in: i('pop', 0.3), out: i('fade', 0.2) } }), adv = (fill, c1, o = {}) => ({ font: R, weight: 900, fill: typeof fill === 'string' ? F(fill) : fill, strokes: [K(0.12, c1), K(0.07, '#ffffff')], shadow: { c: '#000000', op: 0.4, blur: 0.05, d: 0.06, ang: 70 }, ...o });
+const rainbow = (s, cs) => [...s].map((_, k) => ({ a: k, b: k + 1, fill: F(cs[k % cs.length]) }));
+add(9, '冒険・基本', { s: 'ついに現地に到着！', size: 96, ...adv('#ffffff', '#1b2a8c') }, POP());
+add(9, '冒険・叫び', { s: 'デカすぎる！', size: 120, ...adv(V('#fff36b', '#ffb000'), '#d40000', { anim: { in: i('slamAll', 0.3) } }) }, POP(0, 0.25));
+add(9, '冒険・うれしい', { s: 'やったー！', size: 112, ...adv('#ff6fae', '#8a0045', { anim: { in: i('jelly', 0.5) } }) }, POP());
+add(9, '冒険・ツッコミ', { s: 'いや、無理でしょ', size: 96, ...adv('#6fd8ff', '#003a8c', { anim: { in: i('slamAll', 0.25), loop: lo('shake', 1, { amt: 0.3 }) } }) }, POP());
+add(9, '冒険・発見', { s: 'いた！あそこ！', size: 104, ...adv('#8fe85a', '#0b5e0b', { anim: { in: i('pop', 0.3) } }) }, POP(0.1, 0.2));
+add(9, '冒険・実況', { s: 'さあ、いよいよ挑戦です', size: 92, ...adv('#ffa23a', '#6b2a00') }, POP());
+add(9, '冒険・ナレーション', { s: 'しかし、この後まさかの事態に…', font: 'Zen Maru Gothic', weight: 900, size: 64, fill: F('#ffffff'), strokes: [K(0.08, '#0b2f7a')], shadow: SOFT }, BOT);
+add(9, '冒険・心の声', { s: '（帰りたい…）', size: 80, ...adv('#cfe9ff', '#26437a', { anim: { in: i('fade', 0.4), loop: lo('float', 1, { amt: 0.5 }) } }) }, POP(0.15, 0.22));
+add(9, '冒険・企画タイトル', { s: '幻の巨大魚を釣れ！', size: 120, ...adv('#ffffff', '#14206e', { parts: rainbow('幻の巨大魚を釣れ！', ['#ffe14a', '#ff7eb6', '#62d4ff', '#9ae65c']), extrude: { c: '#14206e', d: 0.05, ang: 70 }, anim: { in: i('drop', 0.6) } }) }, MID(-0.05));
+add(9, '冒険・地名', { s: '〜 アフリカ ケニア 〜', size: 70, ...adv('#ffffff', '#00708a', { anim: { in: i('fade', 0.5) } }) }, { x: 0, y: -0.36 });
+add(9, '冒険・挑戦', { s: '挑戦！', size: 140, ...adv('#ff2a2a', '#ffe14a', { strokes: [K(0.1, '#ffe14a'), K(0.06, '#7a0000')], anim: { in: i('slamAll', 0.3) } }) }, MID(0));
+add(9, '冒険・悲鳴', { s: 'ギャーッ！', size: 120, ...adv('#c48cff', '#3a0a6b', { anim: { in: i('slamAll', 0.2), loop: lo('rage', 1, { amt: 0.5 }) } }) }, POP(0, 0.2));
+add(9, '冒険・成功', { s: '大成功！', size: 130, ...adv(V('#fffbe0', '#ffc81e'), '#8a4b00', { spark: { n: 0.7, c: '#fff6b0' }, anim: { in: i('zoomAll', 0.4) } }) }, MID(0));
+add(9, '冒険・失敗', { s: '失敗…', size: 120, ...adv('#9fb0c8', '#2b3a55', { anim: { in: i('drop', 0.7) } }) }, MID(0));
+add(9, '冒険・数字の強調', { s: '気温 45℃', size: 96, ...adv('#ffffff', '#1b2a8c', { parts: [{ a: 3, b: 6, fill: F('#ff3b3b'), z: 1.35 }] }) }, POP());
+add(9, '冒険・現地の人の声', { s: 'こっちだよ！', size: 72, font: R, weight: 900, fill: F('#1b2a8c'), bg: { fill: F('#ffffff'), op: 1, px: 0.45, py: 0.25, r: 0.5, per: 'block', shape: 'bubble', tx: 0.7, bw: 0.06, bc: '#1b2a8c' }, anim: { in: i('pop', 0.3) } }, POP(0.15, -0.15));
+add(9, '冒険・小さな補足', { s: '※このあとスタッフが救出', size: 44, ...adv('#ffffff', '#333333', { strokes: [K(0.1, '#333333'), K(0.05, '#ffffff')] }) }, { x: 0.22, y: 0.42 });
+add(9, '冒険・つづく', { s: 'つづく!!', size: 110, ...adv(V('#ffffff', '#ffe14a'), '#d40000', { extrude: { c: '#7a0000', d: 0.05, ang: 70 }, anim: { in: i('pop', 0.35) } }) }, { x: 0.22, y: 0.35, anim: { in: i('pop', 0.3) } });

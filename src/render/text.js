@@ -5,7 +5,7 @@ import { ease } from '../core/time.js';
 import { FONTS, slug } from './fonts.mjs'; export { FONTS };
 const FM = new Map(FONTS.map((f) => [f[0], f])), sheets = new Map();
 /** 書体の定義を必要になった時に読み込む */
-export function fontSheet(f) { const d = FM.get(f); if (!d) return Promise.resolve(); if (sheets.has(f)) return sheets.get(f); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = WEB ? `https://fonts.googleapis.com/css2?family=${f.replace(/ /g, '+')}${d[2].length > 1 || d[2][0] !== 400 ? ':wght@' + d[2].join(';') : ''}&display=swap` : `fonts/${slug(f)}.css`; const p = new Promise((r) => { const t = setTimeout(r, 9000); l.onload = () => { clearTimeout(t); r(); }; l.onerror = () => { clearTimeout(t); sheets.delete(f); l.remove(); r(); }; }); document.head.append(l); sheets.set(f, p); return p; }
+export function fontSheet(f) { const d = FM.get(f); if (!d) return Promise.resolve(); if (sheets.has(f)) return sheets.get(f); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = WEB && !PAGES ? `https://fonts.googleapis.com/css2?family=${f.replace(/ /g, '+')}${d[2].length > 1 || d[2][0] !== 400 ? ':wght@' + d[2].join(';') : ''}&display=swap` : `fonts/${slug(f)}.css`; const p = new Promise((r) => { const t = setTimeout(r, 9000); l.onload = () => { clearTimeout(t); r(); }; l.onerror = () => { clearTimeout(t); sheets.delete(f); l.remove(); r(); }; }); document.head.append(l); sheets.set(f, p); return p; }
 export const userFonts = []; // [{family}]
 let fontVer = 0; export const bumpFonts = () => fontVer++;
 const loading = new Map();

@@ -51,9 +51,12 @@ bus.on('fullscreen', () => { document.body.classList.toggle('full'); requestAnim
 let ww = wide(); addEventListener('resize', () => { document.documentElement.style.setProperty('--tlH', (cfg.tlH === 300 ? Math.round(Math.min(300, innerHeight * 0.34)) : cfg.tlH) + 'px'); if (wide() !== ww) { ww = wide(); document.body.classList.remove('sheet'); $('sheet').hidden = true; right = null; ui.panel = null; rerender(); } }); addEventListener('keydown', (e) => e.key === 'Escape' && document.body.classList.contains('full') && bus.emit('fullscreen'));
 setInterval(() => { const v = S.playing ? Math.min(1, audio.level()) : 0; $('vu')?.style.setProperty('--v', v); $('meter')?.style.setProperty('--v', v ? Math.max(0, 1 + Math.log10(v) / 2.4) : 0); }, 60);
 /** 新しい版で初めて起動した時: 念のため全プロジェクトの今の状態を「アップデート前」として残す */
+/** オフライン対応（Pages 版）: 画面の本体を端末に保存し、通信が切れても編集を続けられるようにする */
+function offline() { if (!('serviceWorker' in navigator) || location.protocol === 'file:') return; navigator.serviceWorker.register('sw.js').then((r) => { r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'activated' && navigator.serviceWorker.controller && !sessionStorage.getItem('tsOffOk')) { sessionStorage.setItem('tsOffOk', '1'); } }); }); }).catch(() => {});
+  const say = () => toast(navigator.onLine ? 'オンラインに戻りました' : 'オフラインです。編集と保存はこのまま続けられます'); window.addEventListener('online', say); window.addEventListener('offline', say); }
 async function afterUpdate() {
   const v = TS?.version || APPV, was = await db.get('kv', 'appver').catch(() => null); if (was === v) return; await db.set('kv', 'appver', v);
-  if (WEB) navigator.storage?.persist?.().catch(() => {}); if (!was) return; let n = 0;
+  if (WEB) navigator.storage?.persist?.().catch(() => {}); if (PAGES) offline(); if (!was) return; let n = 0;
   for (const r of await db.all('projects')) { try { const p = migrate(JSON.parse(r.data)), k = `${p.id}/u${Date.now()}`; await db.set('history', k, { pid: p.id, at: Date.now(), reason: 'アップデート前', thumb: r.thumb, n: p.tracks.reduce((a, t) => a + t.clips.length, 0), dur: r.dur, data: r.data }); n++; } catch {} }
   toast(`バージョン ${v} になりました。${n ? `プロジェクト${n}件はそのまま使えます` : ''}`);
 }
