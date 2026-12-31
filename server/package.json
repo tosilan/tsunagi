@@ -1,0 +1,10 @@
+{
+  "name": "tsunagi-server",
+  "version": "1.3.0",
+  "private": true,
+  "description": "つなぎ 共有サーバー（同じネットワークでいっしょに編集）",
+  "type": "module",
+  "main": "index.mjs",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node index.mjs" }
+}

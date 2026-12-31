@@ -62,6 +62,8 @@ export function clearSel() { if (S.multi) { S.multi = false; bus.emit('multi'); 
 // ---- 履歴
 let undo = [], redo = [], lastKey = '', lastAt = 0, live0 = null;
 const snap = () => JSON.stringify(S.proj);
+// 取り消しの控えには、その時点で受け取っていた「他の人の変更」の番号を添える。戻した後に、それ以降の他の人の変更を当て直すため
+const mk = (s, n = S.rn || 0) => ({ s, n });
 export const canUndo = () => undo.length > 0, canRedo = () => redo.length > 0;
 function anchors() {
   const m = mainTrack().clips, r = [];
@@ -88,21 +90,21 @@ function settle(anc) {
 const peeking = () => { if (S.peek) bus.emit('peek-edit'); return !!S.peek; };
 export function commit(fn, { key, quiet, raw } = {}) {
   if (peeking() || !S.proj) return false;
-  const b = snap(), an = raw ? [] : anchors(); const r = fn(S.proj); if (r === false) return false;
+  const b = snap(), n0 = S.rn || 0, an = raw ? [] : anchors(); const r = fn(S.proj); if (r === false) return false;
   settle(an);
   const now = performance.now();
-  if (!(key && key === lastKey && now - lastAt < 900)) { undo.push(b); if (undo.length > 150) undo.shift(); }
+  if (!(key && key === lastKey && now - lastAt < 900)) { undo.push(mk(b, n0)); if (undo.length > 150) undo.shift(); }
   lastKey = key || ''; lastAt = now; redo = [];
   if (!quiet) bus.emit('change', { key }); save(); return r;
 }
 /** ドラッグ中の変更: begin → touch(何度でも) → end で1回の取り消し単位になる */
 export const live = {
-  begin() { if (S.peek || !S.proj) return; if (!live0) live0 = { b: snap(), an: anchors() }; },
+  begin() { if (S.peek || !S.proj) return; if (!live0) live0 = { b: snap(), n: S.rn || 0, an: anchors() }; },
   touch(fn) { if (peeking() || !S.proj) return; if (!live0) this.begin(); fn(S.proj); bus.emit('change', { live: true }); },
-  end() { if (!live0) return; const { b, an } = live0; live0 = null; if (!S.proj) return; settle(an); if (b !== snap()) { undo.push(b); redo = []; lastKey = ''; bus.emit('change', {}); save(); } },
+  end() { if (!live0) return; const { b, n, an } = live0; live0 = null; if (!S.proj) return; settle(an); if (b !== snap()) { undo.push(mk(b, n)); redo = []; lastKey = ''; bus.emit('change', {}); save(); } },
   get on() { return !!live0; },
 };
-function restore(from, to) { if (!from.length || peeking() || !S.proj) return; to.push(snap()); const id = S.proj.media; S.proj = JSON.parse(from.pop()); for (const m of id) if (!S.proj.media.find((x) => x.id === m.id)) S.proj.media.push(m); for (const i of [...S.sel]) if (!find(i)) S.sel.delete(i); lastKey = ''; bus.emit('change', { undo: true }); bus.emit('select', { keepPanel: true }); save(); }
+function restore(from, to) { if (!from.length || peeking() || !S.proj) return; to.push(mk(snap())); const id = S.proj.media, it = from.pop(); S.proj = JSON.parse(it.s); S.replay?.(S.proj, it.n); for (const m of id) if (!S.proj.media.find((x) => x.id === m.id)) S.proj.media.push(m); for (const i of [...S.sel]) if (!find(i)) S.sel.delete(i); lastKey = ''; bus.emit('change', { undo: true }); bus.emit('select', { keepPanel: true }); save(); }
 export const doUndo = () => restore(undo, redo), doRedo = () => restore(redo, undo);
 
 // ---- 保存
@@ -120,13 +122,13 @@ async function doSave(reason) {
   try {
     let thumb; try { thumb = S.thumbFn?.(); } catch {} // 縮小画像は無くても保存する（画面が裏に回った直後など）
     const old = await db.get('projects', p.id);
-    if (old && old.tab && old.tab !== TAB && (old.saved || 0) > (S.openedAt || 0)) { // 別の画面が後から保存していた
+    if (!S.shared && old && old.tab && old.tab !== TAB && (old.saved || 0) > (S.openedAt || 0)) { // 別の画面が後から保存していた
       const cp = { ...JSON.parse(JSON.stringify(p)), id: uid() + uid(), name: p.name + '（別の画面での編集）', updated: Date.now() }; S.proj = cp; S.openedAt = Date.now();
       bus.emit('toast', '同じプロジェクトが別の画面でも編集されていたため、こちらの内容を「' + cp.name + '」として別に保存しました'); bus.emit('change', {});
       return doSave(reason);
     }
     if (!thumb) thumb = old?.thumb;
-    const data = JSON.stringify(p), saved = Date.now(), rec = { id: p.id, name: p.name, updated: p.updated, dur: projDur(p), w: p.w, h: p.h, thumb, data, tab: TAB, saved };
+    const data = JSON.stringify(p), saved = Date.now(), rec = { id: p.id, name: p.name, updated: p.updated, dur: projDur(p), w: p.w, h: p.h, thumb, data, tab: TAB, saved, ...(S.recExtra?.(p, old) || {}) };
     await db.set('projects', p.id, rec);
     const chk = await db.get('projects', p.id); if (!chk || chk.data.length !== data.length) throw Error('保存した内容を確かめられませんでした');
     const hk = p.id + '/' + (reason === 'アップデート前' ? 'u' : reason ? 'm' : 'a') + Math.floor(Date.now() / (reason ? 1 : 120000));
@@ -144,7 +146,7 @@ export const saveNow = (reason) => { saver?.cancel?.(); const r = chain.then(() 
 // 別のタブ・画面からの知らせ: 同じプロジェクトを開いたら、こちらの最新を先に保存する。向こうが保存したら、こちらが手つかずなら読み直す
 bc && (bc.onmessage = async (e) => { const m = e.data || {}; if (m.tab === TAB || !S.proj || m.pid !== S.proj.id) return;
   if (m.t === 'open' && S.dirty) await saveNow();
-  if (m.t === 'saved' && !S.dirty && !undo.length && !S.peek && !live0) { const r = await db.get('projects', m.pid); if (r && S.proj?.id === m.pid) { try { const sel = S.sel, t = S.t; S.proj = migrate(JSON.parse(r.data)); S.openedAt = Date.now(); S.sel = new Set([...sel].filter((i) => find(i))); S.t = t; bus.emit('change', {}); bus.emit('select', { keepPanel: true }); } catch {} } }
+  if (m.t === 'saved' && !S.shared && !S.dirty && !undo.length && !S.peek && !live0) { const r = await db.get('projects', m.pid); if (r && S.proj?.id === m.pid) { try { const sel = S.sel, t = S.t; S.proj = migrate(JSON.parse(r.data)); S.openedAt = Date.now(); S.sel = new Set([...sel].filter((i) => find(i))); S.t = t; bus.emit('change', {}); bus.emit('select', { keepPanel: true }); } catch {} } }
   else if (m.t === 'saved') bus.emit('toast', 'このプロジェクトは別の画面でも編集されています。同時に編集すると、片方は別のプロジェクトとして保存されます'); });
 let saver = debounce(() => saveNow(), 1200);
 export const save = () => { S.dirty = true; bus.emit('dirty'); saver(); };
@@ -152,7 +154,7 @@ export function setAutosave(ms) { saver.cancel(); saver = debounce(() => saveNow
 /** 保存してある状態の一覧（新しい順） */
 export async function points(pid = S.proj.id) { const r = []; for (const k of (await db.keys('history')).filter((k) => String(k).startsWith(pid + '/'))) { const v = await db.get('history', k); if (v) r.push({ ...v, k }); } return r.sort((a, b) => b.at - a.at); }
 /** 編集中のプロジェクトを閉じる（ホームでの削除・名前変更が、閉じたはずの古い内容で上書きされないように） */
-export function closeProject() { saver?.cancel?.(); S.proj = null; S.peek = null; S.sel = new Set(); S.t = 0; undo = []; redo = []; live0 = null; bus.emit('select', {}); }
+export function closeProject() { saver?.cancel?.(); S.proj = null; S.peek = null; S.sel = new Set(); S.t = 0; undo = []; redo = []; live0 = null; bus.emit('select', {}); bus.emit('close'); }
 export function openProject(p) { S.peek = null; S.draft = false; S.dirty = false; S.openedAt = Date.now(); S.proj = p; tell({ t: 'open', pid: p.id }); S.sel = new Set(); S.t = 0; undo = []; redo = []; live0 = null; bus.emit('open'); bus.emit('change', {}); bus.emit('select', {}); }
 
 // ---- 段（レーン）

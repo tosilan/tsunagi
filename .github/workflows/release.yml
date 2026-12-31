@@ -59,8 +59,35 @@ jobs:
           # 署名証明書を持っている場合だけ、リポジトリの Secrets に登録すると使われます
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+  server:
+    # 共有サーバー版（Node.js）: 同じネットワークでいっしょに編集するためのサーバーを zip にして添える
+    needs: check
+    if: needs.check.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/cache@v4
+        with: { path: models/web, key: webmodel-sensevoice-2024-07-17-ort1.29.0 }
+      - name: 字幕の認識データを作る
+        run: |
+          if [ ! -f models/web/w.bin ]; then
+            N=sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17
+            curl -fsSL -o /tmp/m.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$N.tar.bz2"
+            tar -xjf /tmp/m.tar.bz2 -C /tmp
+            echo "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51  /tmp/$N/model.int8.onnx" | sha256sum -c
+            pip install onnx==1.24.0 onnxruntime==1.29.0
+            python3 scripts/webmodel.py "/tmp/$N"
+          fi
+      - run: npm ci && node build.mjs server && bash scripts/pack-server.sh
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "v${{ needs.check.outputs.version }}" dist/Tsunagi-Server-*.zip --repo "$GITHUB_REPOSITORY" --clobber
   publish:
-    needs: [check, build]
+    needs: [check, build, server]
     runs-on: ubuntu-latest
     steps:
       - env:

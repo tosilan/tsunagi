@@ -1,17 +1,18 @@
 // 素材の読み込み・サムネイル・波形・フレーム取得
 import { Input, BlobSource, UrlSource, ALL_FORMATS, CanvasSink, AudioBufferSink, Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec } from 'mediabunny';
 import { uid, clamp, sleep } from './util.js';
-import { db } from './db.js';
+import { db } from './db.js'; import { fetchBlob } from './collab.js';
 import { S, bus, media } from './store.js';
 
 export const TS = window.tsunagi || null; // Electron の橋渡し（Web版では null）
 const rt = new Map(); // 実行時キャッシュ
+export const forget = (id) => rt.delete(id);
 export const R = (m) => { let r = rt.get(m.id); if (!r) rt.set(m.id, (r = {})); return r; };
 
 export async function blobOf(m) {
   const r = R(m); if (r.blob) return r.blob;
   if (m.path && TS) { const res = await fetch(TS.mediaUrl(m.path)); if (!res.ok) throw Error('素材が見つかりません: ' + m.name); return (r.blob = await res.blob()); }
-  const b = await db.get('blobs', m.id); if (!b) throw Error('素材が見つかりません: ' + m.name); return (r.blob = b);
+  const b = (await db.get('blobs', m.id)) || (SERVER ? await fetchBlob(m.id) : null); if (!b) throw Error(SERVER ? `「${m.name}」をまだ受け取っていません（追加した人の端末から送っている途中です）` : '素材が見つかりません: ' + m.name); return (r.blob = b);
 }
 export async function urlOf(m) { const r = R(m); return (r.url ||= m.path && TS ? TS.mediaUrl(m.path) : URL.createObjectURL(await blobOf(m))); }
 export async function inputOf(m) { return new Input({ formats: ALL_FORMATS, source: m.path && TS ? new UrlSource(TS.mediaUrl(m.path)) : new BlobSource(await blobOf(m)) }); }
@@ -48,7 +49,7 @@ export async function addBlob(blob, o = {}) {
     if (!m.dur || !isFinite(m.dur)) throw Error(name + ' の長さを読み取れませんでした');
   }
   if (!p) { try { await db.set('blobs', m.id, await storable(blob)); const chk = await db.get('blobs', m.id); if (!chk || chk.size !== blob.size) throw Error('size'); } catch (e) { m.unsaved = 1; bus.emit('toast', `「${name}」を端末に保存できませんでした（空き容量が足りない可能性があります）。プロジェクトを閉じると、この素材は使えなくなります`); } }
-  if (!o.detached) if (S.proj !== proj) throw Error('プロジェクトを閉じたため、追加を中止しました'); proj.media.push(m); return m;
+  if (!o.detached) { const cur = S.proj; if (!cur || cur.id !== proj.id) throw Error('プロジェクトを閉じたため、追加を中止しました'); if (!p) bus.emit('blob-added', m.id, blob); cur.media.push(m); return m; } return m;
 }
 
 // ---- 画像・サムネイル

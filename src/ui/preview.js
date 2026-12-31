@@ -43,7 +43,7 @@ function preload() { const t = S.t, keep = new Set(); for (const tk of S.proj.tr
 export async function play() { if (S.playing || !S.proj) return; const D = projDur(); if (!D) return; if (S.t >= D - 0.04) S.t = 0; S.playing = true; bus.emit('play'); await audio.play(S.t); dirty = true; }
 export function pause() { if (!S.playing) return; S.t = clamp(audio.time(), 0, projDur()); S.playing = false; audio.stop(); for (const e of pool.values()) e.v.pause(); S.t = snapF(S.t); bus.emit('play'); bus.emit('time'); dirty = true; }
 export const togglePlay = () => (S.playing ? pause() : play());
-export function seekTo(t, { snap = true } = {}) { const D = projDur(); t = clamp(snap ? snapF(t) : t, 0, Math.max(0, D)); if (S.playing) { S.t = t; replay(); } else S.t = t; dirty = true; bus.emit('time'); }
+export function seekTo(t, { snap = true } = {}) { if (!S.proj) return; const D = projDur(); t = clamp(snap ? snapF(t) : t, 0, Math.max(0, D)); if (S.playing) { S.t = t; replay(); } else S.t = t; dirty = true; bus.emit('time'); }
 const replay = debounce(() => { if (S.playing) audio.play(S.t); }, 90);
 
 function tick() {

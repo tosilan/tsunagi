@@ -3,7 +3,7 @@
 const P = (n, d = 0.5, min = 0, max = 1) => ({ n, d, min, max });
 const X = (id, name, cat, ps, src, o = {}) => ({ id, name, cat, ps, src, ...o });
 const B = (id, name, ps, src, o = {}) => X(id, name, 0, [...ps, P('BPM（拍が無い時）', 120, 40, 220)], src, { tempo: 1, ...o });
-export const FX_CATS = ['テンポ・ビート', 'ぼかし・画質', '動き', 'グリッチ', '光', '粒子・天気', 'レトロ', 'アート', '分割', 'ゆがみ・変形', '仕上げ・合成'];
+export const FX_CATS = ['テンポ・ビート', 'ぼかし・画質', '動き', 'グリッチ', '光', '粒子・天気', 'レトロ', 'アート', '分割', 'ゆがみ・変形', '仕上げ・合成', 'シネマの質感'];
 export const FX = [
   // ---- テンポ・ビート  beat=拍の瞬間に1で減っていく bi=何拍目か bp=拍の中の進み(0..1)。拍マークが無い時はBPMで動く
   B('tpunch', 'パンチズーム', [P('強さ', 0.5)], `vec4 fx(vec2 u){vec4 s=vec4(0);float j=rnd(u*res);for(int i=0;i<12;i++){float z=1.-beat*p0*.34*(1.+(float(i)+j)*.035);s+=S((u-.5)*z+.5);}return s/12.;}`),
@@ -123,6 +123,14 @@ export const FX = [
   X('tritone', 'トライトーン', 10, [P('強さ', 0.8), P('影の色相', 0.62), P('中間の色相', 0.08)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 b=c.a>0.?c.rgb/c.a:vec3(0);float l=lum(b);vec3 sh=hsv(vec3(p1,.75,.22)),md=hsv(vec3(p2,.55,.62)),hi=vec3(1.,.97,.92),r=l<.5?mix(sh,md,l*2.):mix(md,hi,l*2.-1.);return vec4(mix(b,r,p0)*c.a,c.a);}`),
   X('keepcol', '一色だけ残す', 10, [P('強さ', 1), P('色の幅', 0.35), P('なめらかさ', 0.3)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 b=c.a>0.?c.rgb/c.a:vec3(0);vec3 Y=vec3(.299,.587,.114);vec2 cc=vec2(b.b-dot(b,Y),b.r-dot(b,Y)),kc=vec2(col.b-dot(col,Y),col.r-dot(col,Y));float m=1.-smoothstep(p1*.3,p1*.3+p2*.25+.01,distance(cc,kc));return vec4(mix(b,mix(vec3(lum(b)),b,m),p0)*c.a,c.a);}`, { col: '#e8323c' }),
   X('colorize', 'カラー化', 10, [P('強さ', 0.8), P('明るさ', 0.5)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 b=c.a>0.?c.rgb/c.a:vec3(0);float l=clamp(lum(b)*(.6+p1*.8),0.,1.);vec3 r=l<.5?col*l*2.:mix(col,vec3(1),l*2.-1.);return vec4(mix(b,r,p0)*c.a,c.a);}`, { col: '#3f8cff' }),
+  // ---- シネマの質感  撮影したフィルムやレンズの性質をまねた、控えめに効く物（強くかけない前提で値を決めている）
+  X('halation', 'ハレーション', 11, [P('強さ', 0.45), P('にじみの広さ', 0.5), P('しきい値', 0.5)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 b=texture(blurT,u).rgb;float k=smoothstep(.25+p2*.6,1.,lum(b));vec3 h=max(b*k-c.rgb*k*.55,0.)*vec3(1.,.34,.13)*p0*2.2;return vec4(min(c.rgb+h*(1.-c.rgb*.4),vec3(1.)),max(c.a,lum(h)));}`, { blur: (p) => 0.004 + p[1] * 0.03 }),
+  X('weave', 'フィルムの揺れ', 11, [P('揺れ', 0.4), P('明るさのちらつき', 0.3)], `vec4 fx(vec2 u){float f=floor(t*24.);vec2 d=vec2(noise(vec2(f*.37,1.))-.5,noise(vec2(3.,f*.29))-.5)*p0*.008+vec2(noise(vec2(f*.05,5.))-.5,noise(vec2(7.,f*.04))-.5)*p0*.01;vec4 c=M(u+d);float fl=1.+(rnd(vec2(f,4.))-.5)*p1*.1+(noise(vec2(f*.2,2.))-.5)*p1*.06;return vec4(c.rgb*fl,c.a);}`),
+  X('silver', '銀塩の粒子', 11, [P('量', 0.35), P('大きさ', 0.25), P('色の粒', 0.2)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 b=c.a>0.?c.rgb/c.a:vec3(0);float l=lum(b),z=1.+p1*3.;vec2 g=floor(u*res/z);float f=floor(t*24.);float n=(rnd(g+f*1.31)+rnd(floor(g*.5)+f*2.7)*.6+rnd(g+f*5.1+17.)*.4)/2.-.5;vec3 ch=vec3(rnd(g+f+3.),rnd(g+f+7.),rnd(g+f+11.))-.5;float w=pow(4.*l*(1.-l)+.001,.7)*.85+.15*(1.-l);b+=(n+ch*p2*.4)*p0*.24*w;return vec4(clamp(b,0.,1.)*c.a,c.a);}`),
+  X('anamo', 'アナモルフィックの光', 11, [P('強さ', 0.45), P('長さ', 0.5), P('色（青→暖色）', 0.15)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 s=vec3(0);float w=0.;for(int i=-16;i<=16;i++){float k=float(i)/16.,a=exp(-abs(k)*3.2);vec3 q=texture(blurT,u+vec2(k*(.05+p1*.4),0.)).rgb;s+=q*smoothstep(.6,1.,lum(q))*a;w+=a;}s/=w;vec3 st=s*mix(vec3(.3,.58,1.),vec3(1.,.72,.45),p2)*p0*3.2;return vec4(1.-(1.-c.rgb)*(1.-clamp(st,0.,1.)),max(c.a,lum(st)));}`, { blur: () => 0.003 }),
+  X('mist', 'ミストフィルター', 11, [P('強さ', 0.45), P('黒の浮き', 0.35), P('にじみの広さ', 0.5)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 b=texture(blurT,u).rgb;float k=smoothstep(.3,1.,lum(b));vec3 o=1.-(1.-c.rgb)*(1.-b*k*.75*p0);o=mix(o,o*.93+.045*c.a,p1*p0*1.4);return vec4(o,c.a);}`, { blur: (p) => 0.01 + p[2] * 0.035 }),
+  X('lensca', 'レンズの色にじみ', 11, [P('にじみ', 0.35), P('周辺の暗さ', 0.3)], `vec4 fx(vec2 u){vec2 q=u-.5,a=q*vec2(asp,1.);float r=dot(a,a);vec2 d=q*r*p0*.07;vec4 c=S(u),R2=S(u-d),B2=S(u+d);float v=1.-p1*.4*smoothstep(.12,.85,r);return vec4(vec3(R2.r,c.g,B2.b)*v,max(c.a,max(R2.a,B2.a)));}`),
+  X('bleach', '銀残し', 11, [P('強さ', 0.5)], `vec4 fx(vec2 u){vec4 c=S(u);vec3 b=c.a>0.?c.rgb/c.a:vec3(0);float l=lum(b);vec3 m=vec3(l);vec3 ov=mix(2.*b*m,1.-2.*(1.-b)*(1.-m),step(.5,m));vec3 o=mix(b,mix(ov,m,.35),p0);return vec4(clamp(o,0.,1.)*c.a,c.a);}`),
 ];
 export const FXM = Object.fromEntries(FX.map((f) => [f.id, f]));
 
